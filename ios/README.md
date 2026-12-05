@@ -1,6 +1,6 @@
 # AirBuzz Proof for iPhone
 
-A one-screen iPhone app that tests one thing: can an iPhone app share the Fitbit Air with Google Health, open its own secure session, and make the band pulse once? It has a **Buzz** button, a step log with timestamps and a **Copy log** button, and a "Buzz my Air" action for Shortcuts.
+A one-screen iPhone app that tests one thing: can an iPhone app share the Fitbit Air with Google Health, open its own secure session, and make the band pulse once? It has a **Buzz** button, a step log with timestamps and a **Copy log** button, and a "Buzz my Air" action for Shortcuts. Since 0.2 it also has "Ring my Air for a call", which pulses about once a second while an incoming call rings, until it is answered or ends (at most 45 s), and does nothing when no call rings.
 
 It is a proof, not the iPhone version of AirBuzz. It only builds for a real iPhone; the Simulator has no Bluetooth.
 
@@ -37,6 +37,7 @@ The iPhone app stays in `ios/` of this repo and signs with Misek AB's Apple deve
 
 - 28 Nov 2026, proof 0.1, iPhone 13 Pro on iOS 27.2.1 with Google Health paired to the Air: tapping Buzz made the Air pulse once (Davor felt it), and Google Health synced afterwards. Two buzzes reached the band at 11.1 s and 9.2 s. Both times the first handshake got the expected wrong key and then failed with -1, and the second, 1.5 s later, went straight to a session.
 - 28 Nov 2026, proof 0.1, same phone: a Shortcuts automation ("When I get a notification from Messages", Run Immediately, no Notify) ran "Buzz my Air" five times, three of them with the phone locked, and the Air pulsed each time. Time from the intent starting to the band acknowledging the tap: 10.8, 9.5, 4.0, 3.5 and 3.9 s. The slow runs had the wrong key and the -1 on the first handshake; the fast ones got BOOTSTRAP straight away. The delay from the message arriving to the intent starting wasn't measured.
+- 5 Dec 2026, proof 0.2, same phone, locked, with "Ring my Air for a call" in a "notification from Phone" automation imported from a `.shortcut` file. A call left ringing until voicemail: 27 pulses, the first 5.0 s after the call started ringing and the last at 30.9 s. The call ended at 29.6 s, so one more pulse came 1.3 s later. Davor felt it pulse the whole time it rang. A call answered after about 10 s: 7 pulses, the first at 4.1 s and the last at 10.7 s, 0.4 s after he answered. Pulses came a median 0.87 s apart (0.27–2.5 s). iOS didn't cut either run short; it reported unlimited background time throughout. A second Phone notification came 0.8 s after the missed call ended, while the first run was still going, and was skipped. Nothing ran after the answered call. Runs with no call ringing did nothing. Google Health synced afterwards.
 
 ## The slow first handshake
 
