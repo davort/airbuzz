@@ -20,8 +20,8 @@ targets:
       path: AirBuzzProof/Info.plist
       properties:
         CFBundleDisplayName: AirBuzz Proof
-        CFBundleShortVersionString: "0.1"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.2"
+        CFBundleVersion: "2"
         NSBluetoothAlwaysUsageDescription: AirBuzz Proof connects to your Fitbit Air to make it buzz.
         UIBackgroundModes: [bluetooth-central]
         UILaunchScreen: {}

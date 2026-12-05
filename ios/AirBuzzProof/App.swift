@@ -90,6 +90,20 @@ struct BuzzMyAirIntent: AppIntent {
     }
 }
 
+/// "Ring my Air for a call", for a "When I receive a notification from Phone" automation: pulses about once a second
+/// while an incoming call rings, until it is answered or ends (at most 45 s), and ignores the run when no call rings.
+struct RingForCallIntent: AppIntent {
+    static let title: LocalizedStringResource = "Ring my Air for a call"
+    static let description = IntentDescription("Makes your Fitbit Air pulse about once a second while a call rings.")
+    static let openAppWhenRun = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let result = await AirBand.shared.buzz(trigger: "Shortcut, call", ring: true)
+        return .result(dialog: IntentDialog(stringLiteral: result.message))
+    }
+}
+
 struct AirBuzzShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: BuzzMyAirIntent(),

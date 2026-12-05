@@ -10,6 +10,7 @@
 //    Google Health can handshake again, then disconnect this app.
 // Steps 2, 3 and 5 follow the MIT-licensed fitbit-air library (github.com/ThoreKoritzius/fitbit-air).
 // Copyright 2026 Misek AB. GPL-3.0.
+import CallKit
 import CoreBluetooth
 import Foundation
 import UIKit
@@ -52,11 +53,15 @@ final class AirBand: NSObject, ObservableObject {
     private static let requestTimeout = 3.0
     private static let strengthKey = "band_strength"
     private static let peripheralKey = "air_peripheral"
+    /// Ring test: a pulse starts about this often while a call rings, for at most `ringCap` ms after the run starts.
+    private static let ringInterval = 850.0
+    private static let ringCap = 45_000.0
 
     @Published private(set) var busy = false
 
     private let log = StepLog.shared
     private var central: CBCentralManager!
+    private let callObserver = CXCallObserver()
     private var peripheral: CBPeripheral?
     private var tx: CBCharacteristic?
     private var rx: CBCharacteristic?
@@ -91,11 +96,14 @@ final class AirBand: NSObject, ObservableObject {
     private override init() {
         super.init()
         central = CBCentralManager(delegate: self, queue: .main)
+        callObserver.setDelegate(self, queue: .main)
     }
 
     // MARK: The buzz
 
-    func buzz(trigger: String) async -> BuzzResult {
+    /// With `ring`, a calls run: it pulses only while an incoming call is ringing, and keeps pulsing until the call
+    /// is answered or ends (or `ringCap`); with no ringing call it does nothing.
+    func buzz(trigger: String, ring: Bool = false) async -> BuzzResult {
         guard !busy else {
             log.add("Buzz (\(trigger)) skipped: a buzz is already running")
             return BuzzResult(ok: false, message: "A buzz is already running.", firstBuzzMs: nil, totalMs: 0)
@@ -110,6 +118,13 @@ final class AirBand: NSObject, ObservableObject {
         let app = UIApplication.shared
         log.add("— Buzz (\(trigger)); app \(Self.describe(app.applicationState)), " +
                 "phone \(app.isProtectedDataAvailable ? "unlocked" : "locked")")
+        if ring {
+            log.add("Calls at the start: \(describeCalls()); background time left \(backgroundTimeLeft())")
+            guard callRinging else {
+                log.add("No incoming call is ringing; ignored this calls run")
+                return BuzzResult(ok: false, message: "No incoming call is ringing.", firstBuzzMs: nil, totalMs: ms())
+            }
+        }
 
         var firstBuzz: Int?
         var ok = false
@@ -129,9 +144,16 @@ final class AirBand: NSObject, ObservableObject {
                 current = try await readStrength()
                 log.add("Strength read: \(current)")
             }
-            try await post(AirHaptics.tapBody(current: current))
-            firstBuzz = ms()
-            mark("buzzed")
+            if ring {
+                let (pulses, first) = try await ringWhileCallRings(current)
+                firstBuzz = first
+                message = pulses == 0 ? "No pulse: the call stopped ringing first." : "Rang \(pulses) pulse\(pulses == 1 ? "" : "s")."
+            } else {
+                try await post(AirHaptics.tapBody(current: current))
+                firstBuzz = ms()
+                mark("buzzed")
+                message = "Buzzed once."
+            }
             let after = try await readStrength()
             mark("strength checked")
             if after != current {
@@ -141,7 +163,6 @@ final class AirBand: NSObject, ObservableObject {
             }
             UserDefaults.standard.set(current, forKey: Self.strengthKey)
             ok = true
-            message = "Buzzed once."
         } catch {
             message = "\(error)"
             log.add("Failed: \(message)")
@@ -152,6 +173,48 @@ final class AirBand: NSObject, ObservableObject {
         log.add(stepsLine())
         log.add(ok ? "\(message) First buzz at \(firstBuzz ?? 0) ms, done at \(total) ms" : "Done at \(total) ms")
         return BuzzResult(ok: ok, message: message, firstBuzzMs: firstBuzz, totalMs: total)
+    }
+
+    /// Taps once per `ringInterval` while an incoming call rings. Returns the pulse count and the first pulse's time.
+    private func ringWhileCallRings(_ current: Int) async throws -> (Int, Int?) {
+        var pulses = 0
+        var first: Int?
+        var last: Int?
+        while callRinging && now() < Self.ringCap {
+            let started = now()
+            try await post(AirHaptics.tapBody(current: current))
+            pulses += 1
+            last = ms()
+            if first == nil { first = last; mark("buzzed") }
+            log.add("+\(last!) ms pulse \(pulses)")
+            let rest = Self.ringInterval - (now() - started)
+            if rest > 0 { try await Task.sleep(nanoseconds: UInt64(rest * 1e6)) }
+        }
+        let why = callRinging ? "45 s cap" : "call now \(describeCalls())"
+        log.add("Ring stopped (\(why)): \(pulses) pulse\(pulses == 1 ? "" : "s"), first at \(first ?? 0) ms, " +
+                "last at \(last ?? 0) ms; background time left \(backgroundTimeLeft())")
+        mark("ring stopped")
+        return (pulses, first)
+    }
+
+    private var callRinging: Bool {
+        callObserver.calls.contains { !$0.isOutgoing && !$0.hasConnected && !$0.hasEnded }
+    }
+
+    private func describeCalls() -> String {
+        let calls = callObserver.calls
+        if calls.isEmpty { return "no calls" }
+        return calls.map(Self.describe).joined(separator: ", ")
+    }
+
+    private static func describe(_ call: CXCall) -> String {
+        (call.isOutgoing ? "outgoing " : "incoming ") +
+        (call.hasEnded ? "ended" : call.hasConnected ? (call.isOnHold ? "on hold" : "connected") : "ringing")
+    }
+
+    private func backgroundTimeLeft() -> String {
+        let left = UIApplication.shared.backgroundTimeRemaining
+        return left > 1e6 ? "unlimited" : String(format: "%.1f s", left)
     }
 
     private func powerOn() async throws {
@@ -480,6 +543,14 @@ final class AirBand: NSObject, ObservableObject {
     }
 
     private static func describe(code: Int) -> String { "\(code >> 5).\(String(format: "%02d", code & 0x1F))" }
+}
+
+// MARK: CallKit
+
+extension AirBand: CXCallObserverDelegate {
+    nonisolated func callObserver(_ callObserver: CXCallObserver, callChanged call: CXCall) {
+        MainActor.assumeIsolated { log.add("Call changed: \(Self.describe(call))\(busy ? " (during a run, +\(ms()) ms)" : "")") }
+    }
 }
 
 // MARK: CoreBluetooth
