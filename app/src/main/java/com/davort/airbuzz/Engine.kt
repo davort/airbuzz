@@ -883,7 +883,12 @@ class Engine(private val app: Context) {
         missedShown = titles.size + if (Notifications.missedShowing(app)) missedShown else 0
         val title = if (missedShown == 1) titles.single() else "$missedShown alerts didn’t reach your Fitbit Air"
         // A message gives up after 3 min of silence (Davor's wording, 17 Nov); a call after its ring, so it says less.
-        val text = if (cause == Cause.SILENT && !call) "Your Fitbit Air didn’t answer for 3 minutes. It usually comes back by itself."
+        // A long silence doesn't end by itself: on 6 Dec one lasted 8.5 h and ended only when Davor restarted the Air
+        // from its charger's button, after Bluetooth off and on and a force stop of AirBuzz had changed nothing.
+        val longSilent = cause == Cause.SILENT &&
+            bandState.value.lastHeardAt?.let { System.currentTimeMillis() - it >= LONG_SILENCE_MS } == true
+        val text = if (longSilent) "Your Fitbit Air hasn’t answered for over 30 minutes. To restart it, put it on its charger and hold the charger’s button for 10 seconds."
+            else if (cause == Cause.SILENT && !call) "Your Fitbit Air didn’t answer for 3 minutes. It usually comes back by itself."
             else cause.text
         note("Notification: $missedShown missed (${cause.text})")
         Notifications.showMissed(app, title, text, cause.fixLabel,
@@ -982,6 +987,8 @@ class Engine(private val app: Context) {
          * renews it, so a message waiting out a silent spell for [SILENT_MESSAGE_RETRY_FOR_MS] stays awake throughout.
          */
         const val AWAKE_MAX_MS = 150_000L
+        /** How long the Air must have sent nothing before a missed alert suggests restarting it. */
+        const val LONG_SILENCE_MS = 30 * 60_000L
         /** How long the open link must be gone before Home says the Air is out of reach. */
         const val LINK_DOWN_WARN_MS = 10 * 60_000L
     }

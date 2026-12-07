@@ -162,6 +162,8 @@ class AirBand(private val context: Context, private val log: (String) -> Unit) {
         /** BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY, and what AirBuzz records when Android gives no status. */
         const val WRITE_BUSY = 201
         const val WRITE_UNKNOWN = -1
+        /** What AirBuzz records when Android's Bluetooth service is gone (the write threw). */
+        const val WRITE_DEAD = -2
     }
 
     /** Refuses every PSK, so the band's next handshake fails and it resets its Gattlink session. */
@@ -591,13 +593,19 @@ class AirBand(private val context: Context, private val log: (String) -> Unit) {
     private fun subscribe(g: BluetoothGatt): Boolean {
         val rx = rxCharacteristic ?: return false
         val cccd = rx.getDescriptor(CCCD) ?: return false
-        return g.setCharacteristicNotification(rx, true) && if (Build.VERSION.SDK_INT >= 33) {
-            g.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothGatt.GATT_SUCCESS
-        } else {
-            @Suppress("DEPRECATION")
-            cccd.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-            @Suppress("DEPRECATION")
-            g.writeDescriptor(cccd)
+        // writeDescriptor throws like writeCharacteristic when Android's Bluetooth service dies (see writeNext).
+        return try {
+            g.setCharacteristicNotification(rx, true) && if (Build.VERSION.SDK_INT >= 33) {
+                g.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothGatt.GATT_SUCCESS
+            } else {
+                @Suppress("DEPRECATION")
+                cccd.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                @Suppress("DEPRECATION")
+                g.writeDescriptor(cccd)
+            }
+        } catch (e: RuntimeException) {
+            log("Tracker subscription failed: ${e.cause?.javaClass?.simpleName ?: e.javaClass.simpleName}")
+            false
         }
     }
 
@@ -792,15 +800,22 @@ class AirBand(private val context: Context, private val log: (String) -> Unit) {
         main.removeCallbacks(writeRetry)
         val packet = txQueue.pollFirst() ?: return
         writeInFlight = true
-        val status = if (Build.VERSION.SDK_INT >= 33) {
-            g.writeCharacteristic(c, packet, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
-        } else {
-            @Suppress("DEPRECATION")
-            c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-            @Suppress("DEPRECATION")
-            c.value = packet
-            @Suppress("DEPRECATION")
-            if (g.writeCharacteristic(c)) BluetoothGatt.GATT_SUCCESS else WRITE_UNKNOWN
+        // When Android's Bluetooth service dies, the write throws a RuntimeException wrapping DeadObjectException.
+        // Uncaught, it crashed 0.9.20 on a Pixel 10 Pro (Play vitals, 5 Dec); now it fails the buzz instead.
+        val status = try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                g.writeCharacteristic(c, packet, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
+            } else {
+                @Suppress("DEPRECATION")
+                c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+                @Suppress("DEPRECATION")
+                c.value = packet
+                @Suppress("DEPRECATION")
+                if (g.writeCharacteristic(c)) BluetoothGatt.GATT_SUCCESS else WRITE_UNKNOWN
+            }
+        } catch (e: RuntimeException) {
+            log("Tracker write failed: ${e.cause?.javaClass?.simpleName ?: e.javaClass.simpleName}")
+            WRITE_DEAD
         }
         if (status == BluetoothGatt.GATT_SUCCESS) {
             txWritten++
