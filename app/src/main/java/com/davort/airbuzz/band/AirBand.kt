@@ -837,6 +837,9 @@ class AirBand(private val context: Context, private val log: (String) -> Unit) {
         // Still busy after the retries: the packet waits for the next write, as before. Any other status won't change.
         if (status != WRITE_BUSY && status != WRITE_UNKNOWN) {
             txQueue.clear()
+            // Android's Bluetooth service is gone, so this connection is dead, as on a disconnect: a buzz skips the
+            // hand-off, and neither a buzz nor a hand-off keeps the connection as the open link.
+            if (status == WRITE_DEAD) { linkUp = false; sessionStarted = false }
             if (busy) fail("Android declined a Bluetooth write (status $status).")
         }
     }
