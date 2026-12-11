@@ -313,10 +313,11 @@ fun Sentence(parts: List<Part>, modifier: Modifier = Modifier, style: TextStyle 
                     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, tween(if (pressed) 100 else 150, easing = Motion.Out), label = "press")
                     val scope = rememberCoroutineScope()
                     // The touch area takes the sentence's whole 34 dp line; the tint is drawn 30 dp tall inside it (design review, 0.9.1).
+                    // Both are minimums, so large font sizes grow the blank instead of clipping its words.
                     Box(
                         Modifier
                             .graphicsLayer { scaleX = scale; scaleY = scale }
-                            .height(34.dp)
+                            .heightIn(min = 34.dp)
                             .clickable(interaction, indication = null) { scope.launch { delay(100); part.onClick() } }
                             .clearAndSetSemantics {
                                 role = Role.Button
@@ -326,7 +327,7 @@ fun Sentence(parts: List<Part>, modifier: Modifier = Modifier, style: TextStyle 
                     ) {
                     Row(
                         Modifier
-                            .height(30.dp)
+                            .heightIn(min = 30.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(if (pressed || part.open) a.tintStrong else a.tint)
                             .padding(horizontal = 8.dp),
@@ -465,7 +466,7 @@ fun Pill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, fille
     val a = LocalAirColors.current
     val shape = CircleShape
     Box(
-        modifier.height(if (small) 40.dp else 56.dp).alpha(if (enabled) 1f else 0.38f).clip(shape)
+        modifier.heightIn(min = if (small) 40.dp else 56.dp).alpha(if (enabled) 1f else 0.38f).clip(shape)
             .background(if (filled) a.ink else if (a.dark) a.tint else a.tintStrong)
             .clickable(enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (small) 16.dp else 24.dp),

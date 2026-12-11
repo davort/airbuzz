@@ -3,6 +3,7 @@ package com.davort.airbuzz.ui
 import android.app.NotificationManager
 import android.content.pm.ApplicationInfo
 import android.net.Uri
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
@@ -213,7 +214,10 @@ val Licences = listOf(
     Licence("Material Symbols", "Apache-2.0", listOf("Licence" to APACHE)),
 )
 
-private fun openWeb(context: Context, url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+/** A phone with no browser has nothing to open a link with; the tap then does nothing rather than crash the app. */
+private fun openWeb(context: Context, url: String) {
+    try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: ActivityNotFoundException) {}
+}
 
 /** About (Paper lane 05): the app, its licence, the source, the privacy policy, the terms and the licences it ships. */
 @Composable
