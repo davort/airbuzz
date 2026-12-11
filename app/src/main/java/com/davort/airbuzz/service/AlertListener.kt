@@ -89,7 +89,7 @@ class AlertListener : NotificationListenerService() {
             if (!summaries.summary(sbn.key, sbn.groupKey, text, now)) { noteDropped(sbn, "a group summary"); return }
             val from = messageFrom(sbn)
             main.postDelayed({
-                val showing = getActiveNotifications(arrayOf(sbn.key))?.isNotEmpty() ?: true
+                val showing = runCatching { getActiveNotifications(arrayOf(sbn.key)) }.getOrNull()?.isNotEmpty() ?: true
                 if (!showing) summaries.removed(sbn.key)
                 if (!summaries.due(sbn.key, android.os.SystemClock.elapsedRealtime())) return@postDelayed
                 dropped -= sbn.key
@@ -167,8 +167,9 @@ class AlertListener : NotificationListenerService() {
             val l = AudioManager.OnModeChangedListener { main.post { onAudioMode(it) } }
             runCatching { audio?.addOnModeChangedListener(mainExecutor, l) }.onSuccess { modeListener = l }
         }
-        // Android answers null while the listener isn't bound; then a late buzz goes ahead as before.
-        engine.isShowing = { key -> getActiveNotifications(arrayOf(key))?.isNotEmpty() ?: true }
+        // Android answers null while the listener isn't bound, and throws SecurityException when it is unbound mid-call;
+        // either way a late buzz goes ahead as before.
+        engine.isShowing = { key -> runCatching { getActiveNotifications(arrayOf(key)) }.getOrNull()?.isNotEmpty() ?: true }
         // The chat sheet's "On your phone now": chats of an app with a notification showing (issue #33).
         engine.chatsOnPhone = { pkg ->
             (runCatching { activeNotifications }.getOrNull() ?: emptyArray())
