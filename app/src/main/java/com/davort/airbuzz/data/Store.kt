@@ -34,6 +34,7 @@ class SettingsStore(context: Context) {
         put("people", encodePeople(s.people))
         put("apps", JSONArray(s.apps.toList()))
         put("messageTaps", s.messageTaps)
+        put("timerRing", s.timerRing)
         put("strong", s.strong)
         put("quietDnd", s.quietDnd)
         put("quietHours", s.quietHours)
@@ -87,6 +88,7 @@ class SettingsStore(context: Context) {
             people = people,
             apps = apps,
             messageTaps = o.optInt("messageTaps", d.messageTaps),
+            timerRing = o.optBoolean("timerRing", d.timerRing),
             strong = o.optBoolean("strong", d.strong),
             quietDnd = o.optBoolean("quietDnd", d.quietDnd),
             quietHours = o.optBoolean("quietHours", d.quietHours),
@@ -109,7 +111,7 @@ class SettingsStore(context: Context) {
     }
 }
 
-enum class Kind { CALL, MESSAGE, TEST }
+enum class Kind { CALL, MESSAGE, TEST, TIMER }
 
 enum class Result { BUZZED, MERGED, SKIPPED, FAILED }
 
