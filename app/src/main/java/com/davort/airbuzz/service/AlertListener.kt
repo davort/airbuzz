@@ -23,7 +23,7 @@ import com.davort.airbuzz.rules.LoneSummaries
 import com.davort.airbuzz.rules.Rules
 
 /**
- * Sees every notification (with the user's permission) and passes calls and messages to the engine.
+ * Sees every notification (with the user's permission) and passes calls, timers and messages to the engine.
  * No notification text is stored; only the app, the caller or chat name, and what AirBuzz did.
  */
 class AlertListener : NotificationListenerService() {
@@ -31,6 +31,7 @@ class AlertListener : NotificationListenerService() {
     private val lastText = HashMap<String, Int>()
     /** Which calls ring the Fitbit Air, and when their rings carry on or end. */
     private val rings = CallRings()
+    private val timers = TimerRings()
     /** The last call-diagnostic line per notification key, so a dialer's updates log only when something changes. */
     private val callShape = HashMap<String, String>()
     /** Why a chosen app's notification last didn't count as a new message, per key, so each reason logs once. */
@@ -56,6 +57,12 @@ class AlertListener : NotificationListenerService() {
         if (sbn.packageName == packageName) return
         val n = sbn.notification
         val engine = engine
+        when (timers.posted(sbn.key, sbn.packageName, sbn.id, n.channelId, engine.settings)) {
+            TimerRings.Post.START -> return engine.onTimer(sbn.key, sbn.postTime)
+            TimerRings.Post.STOP -> return engine.stopTimers(sbn.key)
+            TimerRings.Post.IGNORE -> return
+            TimerRings.Post.OTHER -> Unit
+        }
         if (sbn.packageName == SAMSUNG_CALL_SCREEN && inCall()) samsungSpent += sbn.key
         val state = callState(sbn)
         if (state != CallState.INCOMING) noteCallShape(sbn, state)
@@ -187,24 +194,27 @@ class AlertListener : NotificationListenerService() {
      */
     override fun onListenerDisconnected() {
         engine.note("Notification listener disconnected; asking Android to reconnect it")
-        stopModeListener()
+        stopListening()
         requestRebind(ComponentName(this, AlertListener::class.java))
     }
 
     override fun onDestroy() {
-        stopModeListener()
+        stopListening()
         pendingEnds.values.forEach(main::removeCallbacks)
         pendingEnds.clear()
         rings.clearWaiting()
         super.onDestroy()
     }
 
-    private fun stopModeListener() {
+    private fun stopListening() {
+        timers.clear()
+        engine.stopTimers()
         if (Build.VERSION.SDK_INT >= 31) (modeListener as? AudioManager.OnModeChangedListener)?.let { audio?.removeOnModeChangedListener(it) }
         modeListener = null
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap, reason: Int) {
+        if (timers.removed(sbn.key)) return engine.stopTimers(sbn.key)
         lastText -= sbn.key
         callShape -= sbn.key
         samsungSpent -= sbn.key

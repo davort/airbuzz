@@ -44,6 +44,7 @@ import com.davort.airbuzz.rules.Outcome
 import com.davort.airbuzz.rules.Rules
 import com.davort.airbuzz.rules.Settings
 import com.davort.airbuzz.service.Notifications
+import com.davort.airbuzz.service.TimerRings
 import com.davort.airbuzz.ui.MainActivity
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.MainScope
@@ -218,8 +219,9 @@ class Engine(private val app: Context) {
      */
     private class Job(
         val cmd: BandCommand,
+        val timerKey: String? = null,
         var ringKey: String? = null,
-        /** For a ring, its app and caller, so a phone app re-posting the same call continues it. */
+        /** A call's app and caller, so a phone app re-posting the same call continues it. */
         val callFrom: String? = null,
         val giveUpAt: Long = 0L,
         /** What the alert was, such as "call", for the step log's timing line; null for Test buzz. */
@@ -239,11 +241,11 @@ class Engine(private val app: Context) {
         /** A try found the Air answering nothing, so this message may wait [SILENT_MESSAGE_RETRY_FOR_MS]. */
         var sawSilent = false
         /**
-         * This ring's call stopped ringing while its try was running, so the try isn't retried and a repost of the call
+         * The call or timer stopped ringing while its try was running, so the try isn't retried and a repost of the call
          * starts a new ring (2 Dec: an answered call rang on for 24 s after its first try lost the Air to Google Health,
          * and a Samsung tester's reposted Teams call never rang).
          */
-        var callEnded = false
+        var ringEnded = false
         /** Elapsed realtime when this alert stops trying. */
         val until: Long get() = if (sawSilent) alertAt + SILENT_MESSAGE_RETRY_FOR_MS else giveUpAt
     }
@@ -345,7 +347,7 @@ class Engine(private val app: Context) {
         val callFrom = "$pkg\u0000$who"
         // Some phone apps replace a ringing call's notification with a new one (a Reddit user's phone, 26 Nov): the
         // ring already under way takes the new key, so one call stays one row and one ring.
-        (listOfNotNull(running) + queue + waiting).firstOrNull { it.ringKey != null && !it.callEnded && it.callFrom == callFrom }?.let { job ->
+        (listOfNotNull(running) + queue + waiting).firstOrNull { it.ringKey != null && !it.ringEnded && it.callFrom == callFrom }?.let { job ->
             note("$appLabel showed the same call again; it keeps ringing")
             job.ringKey = key
             return
@@ -374,8 +376,7 @@ class Engine(private val app: Context) {
                 Notifications.showRinging(app, who)
                 val start = again?.start ?: now
                 var latency: Long? = null
-                // A ring goes ahead of queued message taps.
-                queue.addFirst(Job(BandCommand.Ring(strength), ringKey = key, callFrom = callFrom, giveUpAt = start + RING_RETRY_FOR_MS, what = "call",
+                queueCall(Job(BandCommand.Ring(strength), ringKey = key, callFrom = callFrom, giveUpAt = start + RING_RETRY_FOR_MS, what = "call",
                     alertAt = start, missTitle = "$who called · your Fitbit Air didn’t ring",
                     buzzed = { latency = SystemClock.elapsedRealtime() - start }) { r ->
                     Notifications.cancelRinging(app)
@@ -408,10 +409,7 @@ class Engine(private val app: Context) {
     fun onCallEnded(key: String, why: String = "") {
         note("Call ended$why")
         lastCall?.let { if (it.endedAt == 0L) it.endedAt = SystemClock.elapsedRealtime() }
-        running?.takeIf { it.ringKey == key }?.let { it.callEnded = true; band.stopRing() }
-        queue.removeAll { job -> (job.ringKey == key).also { if (it) job.done(cancelled()) } }
-        waiting.removeAll { job -> (job.ringKey == key).also { if (it) job.done(cancelled()) } }
-        keepAwake()
+        stopRings { it.ringKey == key }
     }
 
     /**
@@ -434,6 +432,39 @@ class Engine(private val app: Context) {
         waiting.removeAll { job -> (job.ringKey != null).also { if (it) job.done(cancelled()) } }
         keepAwake()
     }
+
+    // Google Clock timers
+
+    fun onTimer(key: String, postedAt: Long) {
+        val time = System.currentTimeMillis()
+        val age = (time - postedAt).coerceAtLeast(0)
+        val start = SystemClock.elapsedRealtime() - age
+        val ring = BandCommand.Ring(strength)
+        if (age >= ring.maxMs) return note("Google Clock timer ignored: already a minute old")
+        note("Google Clock timer: ring")
+        val entry = Entry(time, Kind.TIMER, TimerRings.CLOCK, "Google Clock", null, null, Result.BUZZED)
+        log.add(entry)
+        var latency: Long? = null
+        lateinit var job: Job
+        val timeout = Runnable { stopRings { it === job } }
+        job = Job(ring, timerKey = key, giveUpAt = start + ring.maxMs, what = "timer", alertAt = start,
+            missTitle = "Timer ended · your Fitbit Air didn’t ring",
+            buzzed = { latency = SystemClock.elapsedRealtime() - start }) { r ->
+            main.removeCallbacks(timeout)
+            log.updateLast({ it === entry }) {
+                when {
+                    r.taps > 0 -> it.copy(rangMs = (SystemClock.elapsedRealtime() - start).coerceAtMost(ring.maxMs), latencyMs = latency)
+                    r.ok -> it.copy(result = Result.SKIPPED, reason = "stopped ringing before the Fitbit Air was reached")
+                    else -> it.copy(result = Result.FAILED, reason = r.message)
+                }
+            }
+        }
+        main.postDelayed(timeout, job.until - SystemClock.elapsedRealtime())
+        queue.addLast(job)
+        pump()
+    }
+
+    fun stopTimers(key: String? = null) = stopRings { it.timerKey != null && (key == null || it.timerKey == key) }
 
     // Messages
 
@@ -543,6 +574,23 @@ class Engine(private val app: Context) {
 
     // The band queue
 
+    private fun queueCall(job: Job) {
+        // A call can't wait a minute behind a ringing timer.
+        queue.addFirst(job)
+        if (running?.timerKey != null) stopRings { it === running }
+    }
+
+    private fun stopRings(match: (Job) -> Boolean) {
+        val current = running?.takeIf { !it.ringEnded && match(it) }
+        val pending = (queue.filter(match) + waiting.filter(match)).toSet()
+        if (current == null && pending.isEmpty()) return
+        queue.removeAll(pending)
+        waiting.removeAll(pending)
+        pending.forEach { it.done(cancelled()) }
+        if (current != null) { current.ringEnded = true; band.stopRing() }
+        keepAwake()
+    }
+
     private fun pump() {
         startNext()
         keepAwake()
@@ -559,11 +607,21 @@ class Engine(private val app: Context) {
         band.checkStuck()
         if (running != null || band.busy) return
         val job = queue.pollFirst() ?: return
+        // Each band run measures from its own start. Queueing and retries share the timer's original minute.
+        val cmd = if (job.timerKey != null && job.cmd is BandCommand.Ring) {
+            val wanted = settings.enabled && settings.timerRing && isShowing(job.timerKey)
+            val left = job.until - SystemClock.elapsedRealtime()
+            if (!wanted || left <= 0) {
+                job.done(cancelled())
+                return startNext()
+            }
+            job.cmd.copy(maxMs = left)
+        } else job.cmd
         running = job
         bandState.value = bandState.value.copy(busy = true)
         band.keepLinkOpen = settings.enabled && OPEN_LINK
         job.tries++
-        band.run(job.cmd, {
+        band.run(cmd, {
             if (job.what != null) {
                 val after = SystemClock.elapsedRealtime() - job.alertAt
                 note("First buzz ${seconds(after)} after the ${job.what} arrived" + if (job.tries > 1) ", on try ${job.tries}" else "")
@@ -596,7 +654,7 @@ class Engine(private val app: Context) {
             // Test buzz gets the one retry a message would get when the Air answered nothing, as right after Bluetooth
             // came back on (15 Nov), so it doesn't fail where a message would buzz (Davor, 15 Nov). Its time still
             // counts from the press.
-            val retry = failed && !job.seen && !job.callEnded && if (job === testJob) r.bandSilent && job.tries < 2 else now + wait < job.until
+            val retry = failed && !job.seen && !job.ringEnded && if (job === testJob) r.bandSilent && job.tries < 2 else now + wait < job.until
             // Waiting messages whose window ends before the next round give up with this try.
             val ending = if (failed && message) waiting.filter { it.alertKey != null && now + wait >= it.until } else emptyList()
             val missTitles = mutableListOf<String>()
@@ -614,8 +672,8 @@ class Engine(private val app: Context) {
                     if (others > 0) " for this and $others other waiting message${if (others == 1) "" else "s"}" else "")
                 waiting += job
                 if (!message) main.postDelayed({ retryNow(job) }, wait)
-            } else if (failed && job.callEnded) {
-                note("Not retrying: the call stopped ringing")
+            } else if (failed && job.ringEnded) {
+                note("Not retrying: the ${job.what} stopped ringing")
                 job.done(cancelled())
             } else if (failed && job.seen) {
                 note("Not retrying: the message was seen on the phone")
@@ -632,7 +690,7 @@ class Engine(private val app: Context) {
                 waiting.removeAll(ending.toSet())
                 ending.forEach { it.missTitle?.let(missTitles::add); it.done(r) }
             }
-            if (missTitles.isNotEmpty()) missed(missTitles, r, call = job.ringKey != null, silent = job.sawSilent || ending.any { it.sawSilent })
+            if (missTitles.isNotEmpty()) missed(missTitles, r, ring = job.cmd is BandCommand.Ring, silent = job.sawSilent || ending.any { it.sawSilent })
             if (message && waiting.any { it.alertKey != null }) retryMessagesIn(wait)
             main.post { pump() }
         }
@@ -673,10 +731,10 @@ class Engine(private val app: Context) {
         clearExpired()
     }
 
-    /** Puts a waiting call or Test buzz [job] back in the queue. */
+    /** Puts a waiting call, timer or Test buzz [job] back in the queue. */
     private fun retryNow(job: Job) {
         if (!waiting.remove(job)) return
-        if (job.ringKey != null) queue.addFirst(job) else queue.addLast(job)
+        if (job.ringKey != null) queueCall(job) else queue.addLast(job)
         pump()
     }
 
@@ -866,6 +924,7 @@ class Engine(private val app: Context) {
     }
 
     private fun onSettings(s: Settings) {
+        if (!s.enabled || !s.timerRing) stopTimers()
         main.removeCallbacks(pauseEnded)
         val left = s.pausedUntil - System.currentTimeMillis()
         if (s.enabled && left > 0) main.postDelayed(pauseEnded, left)
@@ -876,10 +935,10 @@ class Engine(private val app: Context) {
     }
 
     /**
-     * Alerts titled [titles] didn't reach the Air; [call] says the last of them was a call, and [silent] that an
+     * Alerts titled [titles] didn't reach the Air; [ring] says the last was a call or timer, and [silent] that an
      * earlier try found the Air answering nothing.
      */
-    private fun missed(titles: List<String>, r: BandResult, call: Boolean, silent: Boolean = false) {
+    private fun missed(titles: List<String>, r: BandResult, ring: Boolean, silent: Boolean = false) {
         if (!active) return
         val cause = when {
             !bluetoothOn() -> Cause.BLUETOOTH_OFF
@@ -907,7 +966,7 @@ class Engine(private val app: Context) {
         val longSilent = cause == Cause.SILENT &&
             bandState.value.lastHeardAt?.let { System.currentTimeMillis() - it >= LONG_SILENCE_MS } == true
         val text = if (longSilent) "Your Fitbit Air hasn’t answered for over 30 minutes. To restart it, put it on its charger and hold the charger’s button for 10 seconds."
-            else if (cause == Cause.SILENT && !call) "Your Fitbit Air didn’t answer for 3 minutes. It usually comes back by itself."
+            else if (cause == Cause.SILENT && !ring) "Your Fitbit Air didn’t answer for 3 minutes. It usually comes back by itself."
             else cause.text
         note("Notification: $missedShown missed (${cause.text})")
         Notifications.showMissed(app, title, text, cause.fixLabel,
