@@ -703,6 +703,24 @@ fun PatternSheet(engine: Engine, s: Settings, onClose: () -> Unit) {
     }
 }
 
+/** Google Clock timers (Davor, Dec 2026): off by default; on, they ring like a call and get through quiet times and pauses. */
+@Composable
+fun TimersSheet(engine: Engine, s: Settings, onClose: () -> Unit) {
+    val a = LocalAirColors.current
+    Sheet("Google Clock timers", onClose) {
+        Column {
+            listOf(false to "Stay quiet", true to "Ring my Fitbit Air").forEachIndexed { i, (on, name) ->
+                LineRow(i == 0, onClick = { engine.store.update { it.copy(timerRing = on) } }) {
+                    Mark(s.timerRing == on, radio = true)
+                    Text(name, style = Type.bodyMedium, color = a.ink, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+        Text("Your Fitbit Air buzzes once a second for up to a minute, even during quiet times and pauses. " +
+            "Stop the timer or add time to silence it.", style = Type.small.copy(lineBreak = LineBreak.Paragraph), color = a.muted)
+    }
+}
+
 @Composable
 fun PatternBody(taps: Int, onSelect: (Int) -> Unit, onTry: (Int) -> Unit) {
     val a = LocalAirColors.current
@@ -848,8 +866,9 @@ fun PauseSheet(engine: Engine, s: Settings, onClose: () -> Unit) {
         } else engine.store.update { it.copy(pausedUntil = until) }
         onClose()
     }) {
-        PauseBody(options, choice, ringsAnyway(s)?.let { "$it still ${ring(ringingAnyway(s).size)} while paused, but not when AirBuzz is off." }
-            ?: "Nothing buzzes while paused.") { choice = it }
+        PauseBody(options, choice, (ringsAnyway(s)?.let { "$it still ${ring(ringingAnyway(s).size)} while paused, but not when AirBuzz is off." }
+            ?: if (s.timerRing) "Only timers ring while paused, but not when AirBuzz is off." else "Nothing buzzes while paused.") +
+            if (s.timerRing && ringsAnyway(s) != null) " Timers still ring too." else "") { choice = it }
     }
 }
 

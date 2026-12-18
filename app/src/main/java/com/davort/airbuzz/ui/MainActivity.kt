@@ -130,7 +130,7 @@ private val Screen.parent get() = when (this) {
     else -> Screen.HOME
 }
 
-enum class SheetKind { PEOPLE, APPS, PATTERN, QUIET, PAUSE, CHATS }
+enum class SheetKind { PEOPLE, APPS, PATTERN, TIMERS, QUIET, PAUSE, CHATS }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -239,6 +239,7 @@ fun App(engine: Engine, settings: AirSettings) {
             SheetKind.PEOPLE -> PeopleSheet(engine, settings, close) { sheet = SheetKind.QUIET }
             SheetKind.APPS -> AppsSheet(engine, settings, close) { openChats(it, true) }
             SheetKind.PATTERN -> PatternSheet(engine, settings, close)
+            SheetKind.TIMERS -> TimersSheet(engine, settings, close)
             SheetKind.QUIET -> QuietSheet(engine, settings, close)
             SheetKind.PAUSE -> PauseSheet(engine, settings, close)
             SheetKind.CHATS -> ChatsSheet(engine, settings, chatPkg) { sheet = if (chatsFromApps) SheetKind.APPS else null }
@@ -404,7 +405,7 @@ fun Home(engine: Engine, s: AirSettings, sheet: SheetKind?, go: (Screen) -> Unit
                     Sentence(listOf(
                         Part.Words("When"),
                         Part.Blank("People who ring", who[0], open = sheet == SheetKind.PEOPLE, shorter = who.drop(1)) { open(SheetKind.PEOPLE) },
-                        Part.Words((if (one) "calls" else "call") + " from any app, ring my Fitbit Air."),
+                        Part.Words((if (one) "calls," else "call,") + " ring my Fitbit\u00A0Air."),
                     ))
                 } },
                 { RuleItem("Messages", "Max 1 buzz per 15 s") {
@@ -413,6 +414,14 @@ fun Home(engine: Engine, s: AirSettings, sheet: SheetKind?, go: (Screen) -> Unit
                         Part.Blank("Apps that buzz", apps[0], open = sheet == SheetKind.APPS, shorter = apps.drop(1)) { open(SheetKind.APPS) },
                         Part.Words(if (oneSender) "messages, buzz" else "message, buzz"),
                         Part.Blank("Buzzes per message", tapsWord(s.messageTaps), after = ".", open = sheet == SheetKind.PATTERN) { open(SheetKind.PATTERN) },
+                    ))
+                } },
+                // Google Clock timers sit between messages and quiet (Davor, Dec 2026). Off by default.
+                { RuleItem("Timers", "Google Clock") {
+                    Sentence(listOf(
+                        Part.Words("When a timer ends,"),
+                        Part.Blank("Google Clock timers", if (s.timerRing) "ring my Fitbit\u00A0Air" else "stay quiet", after = ".",
+                            open = sheet == SheetKind.TIMERS) { open(SheetKind.TIMERS) },
                     ))
                 } },
                 { RuleItem("Quiet", if (ringsAnyway(s) == null) "Calls too" else ringingAnyway(s).size.let { n -> if (n == 1) "1 person rings anyway" else "$n people ring anyway" }) {
@@ -452,11 +461,12 @@ fun Home(engine: Engine, s: AirSettings, sheet: SheetKind?, go: (Screen) -> Unit
 fun largeText() = LocalDensity.current.fontScale > 1.15f
 
 /**
- * One rule on Home. With large text the caption moves under the label on its own lines instead of overlapping it (Davor, 18 Dec).
+ * One rule on Home. Tight 12 dp padding so four rules fit above the Fitbit Air bar at 360 × 784 (timers, Dec 2026).
+ * With large text the caption moves under the label on its own lines instead of overlapping it (Davor, 18 Dec).
  */
 @Composable
 fun RuleItem(label: String, caption: String, sentence: @Composable () -> Unit) {
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (largeText()) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Label(label)
             Text(caption.uppercase(), style = Type.label.copy(lineBreak = LineBreak.Heading), color = LocalAirColors.current.muted)
@@ -482,7 +492,8 @@ fun PausedCard(s: AirSettings, now: Long, onResume: () -> Unit, onClick: () -> U
             Pill("Resume", onResume, small = true)
         }
         Text(
-            ringsAnyway(s)?.let { "Only $it can ring your Fitbit Air until then." } ?: "Nothing buzzes until then.",
+            (ringsAnyway(s)?.let { "Only $it can ring your Fitbit Air until then." } ?: if (s.timerRing) "Only timers ring your Fitbit Air until then." else "Nothing buzzes until then.") +
+                if (s.timerRing && ringsAnyway(s) != null) " Timers still ring." else "",
             style = Type.small, color = a.muted,
         )
     }
@@ -674,9 +685,10 @@ fun HistoryRow(e: Entry) {
 fun describe(e: Entry): Pair<String, String> {
     if (e.kind == Kind.TEST) return "Test buzz" to if (e.result == com.davort.airbuzz.data.Result.BUZZED) "Buzzed in ${seconds(e.latencyMs)}" else "Failed"
     val title = if (e.who != null && e.who != e.appLabel) "${e.appLabel} · ${e.who}" else e.appLabel
-    val call = e.kind == Kind.CALL
+    // A timer reads like a call, "Timer, rang 18 s", under its app's name, Google Clock.
+    val call = e.kind == Kind.CALL || e.kind == Kind.TIMER
     // A call the phone app reported as missed says so where every call row says "Call".
-    val callWord = if (e.missed) "Missed call" else "Call"
+    val callWord = if (e.kind == Kind.TIMER) "Timer" else if (e.missed) "Missed call" else "Call"
     val detail = when (e.fate) {
         Fate.BUZZED -> when {
             call -> "$callWord, " + (e.rangMs?.let { "rang ${it / 1000} s" } ?: "ringing")
