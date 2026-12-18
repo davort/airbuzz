@@ -82,6 +82,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -366,15 +367,23 @@ fun Home(engine: Engine, s: AirSettings, sheet: SheetKind?, go: (Screen) -> Unit
                     .clickable(interaction, indication = null, onClickLabel = "Open Activity") { scope.launch { delay(100); go(Screen.ACTIVITY) } },
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     BuzzStrip(entries, start, height = 44.dp, tall = 26.dp, short = 9.dp, line = Modifier.todayLine())
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Label("Today")
-                        HGap(4)
-                        GlyphIcon(Glyph.CHEVRON, 12.dp, a.ink, 3f, Modifier.graphicsLayer { translationX = nudge.value.dp.toPx() })
-                        Spacer(Modifier.weight(1f))
-                        Label("${today.count { it.fate == Fate.BUZZED }} buzzed", color = a.accent)
-                        HGap(6)
-                        Label("· ${today.count { it.fate == Fate.IGNORED }} ignored")
+                    // With large text the counts take their own line under "Today ›", so neither is cut off.
+                    val title: @Composable () -> Unit = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Label("Today")
+                            HGap(4)
+                            GlyphIcon(Glyph.CHEVRON, 12.dp, a.ink, 3f, Modifier.graphicsLayer { translationX = nudge.value.dp.toPx() })
+                        }
                     }
+                    val counts: @Composable () -> Unit = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Label("${today.count { it.fate == Fate.BUZZED }} buzzed", color = a.accent)
+                            HGap(6)
+                            Label("· ${today.count { it.fate == Fate.IGNORED }} ignored")
+                        }
+                    }
+                    if (largeText()) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { title(); counts() }
+                    else Row(verticalAlignment = Alignment.CenterVertically) { title(); Spacer(Modifier.weight(1f)); counts() }
                 }
             } }
 
@@ -438,10 +447,20 @@ fun Home(engine: Engine, s: AirSettings, sheet: SheetKind?, go: (Screen) -> Unit
     }
 }
 
+/** True once Android's font size is large enough that labels sharing a line would overlap (Activity uses the same cut). */
+@Composable
+fun largeText() = LocalDensity.current.fontScale > 1.15f
+
+/**
+ * One rule on Home. With large text the caption moves under the label on its own lines instead of overlapping it (Davor, 18 Dec).
+ */
 @Composable
 fun RuleItem(label: String, caption: String, sentence: @Composable () -> Unit) {
     Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        LabelRow(label) { Label(caption) }
+        if (largeText()) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Label(label)
+            Text(caption.uppercase(), style = Type.label.copy(lineBreak = LineBreak.Heading), color = LocalAirColors.current.muted)
+        } else LabelRow(label) { Label(caption) }
         sentence()
     }
 }
