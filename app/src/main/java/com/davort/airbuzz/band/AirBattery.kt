@@ -6,7 +6,7 @@ package com.davort.airbuzz.band
  * see THIRD_PARTY_NOTICES.md). The decoder is AirBuzz's own.
  */
 object AirBattery {
-    const val PATH = "/md/606"
+    const val PATH = "/device/info"
 
     /** One reading: [percent] 0–100, [onCharger] and [millivolts] when the body carries them. */
     data class Reading(val percent: Int, val onCharger: Boolean?, val millivolts: Int?)
