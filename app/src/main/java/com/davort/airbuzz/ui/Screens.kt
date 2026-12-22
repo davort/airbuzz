@@ -758,7 +758,7 @@ private fun source(e: Entry): Pair<String, String> =
 
 /** The sheet whose choice decided an ignored alert, so one tap can change it. */
 private fun sheetFor(e: Entry): SheetKind? = when (e.reason) {
-    "not chosen" -> if (e.kind == Kind.CALL) SheetKind.PEOPLE else SheetKind.APPS
+    "not chosen" -> when (e.kind) { Kind.CALL -> SheetKind.PEOPLE; Kind.TIMER -> SheetKind.TIMERS; else -> SheetKind.APPS }
     "chat not chosen" -> SheetKind.CHATS
     "quiet hours", "phone in use", "Do Not Disturb" -> SheetKind.QUIET
     "paused" -> SheetKind.PAUSE
@@ -772,6 +772,7 @@ private fun sheetName(kind: SheetKind) = when (kind) {
     SheetKind.QUIET -> "Stay quiet"
     SheetKind.PAUSE -> "Pause"
     SheetKind.PATTERN -> "Pattern"
+    SheetKind.TIMERS -> "Google Clock timers"
     SheetKind.CHATS -> "Chats"
 }
 

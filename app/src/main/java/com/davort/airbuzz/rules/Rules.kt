@@ -42,6 +42,7 @@ data class Settings(
     val apps: Set<String> = emptySet(),
     /** Taps per message: 1, 2 or 3. */
     val messageTaps: Int = 1,
+    val timerRing: Boolean = false,
     val strong: Boolean = false,
     val quietDnd: Boolean = true,
     val quietHours: Boolean = true,

@@ -307,7 +307,7 @@ fun Sentence(parts: List<Part>, modifier: Modifier = Modifier, style: TextStyle 
                 is Part.Words -> part.text.split(" ").filter { it.isNotEmpty() }.forEach { word ->
                     Text(word, style = style, color = a.ink, softWrap = false, modifier = Modifier.align(Alignment.CenterVertically))
                 }
-                is Part.Blank -> Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+                is Part.Blank -> Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.Bottom) {
                     val interaction = remember { MutableInteractionSource() }
                     val pressed = rememberHeldPress(interaction)
                     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, tween(if (pressed) 100 else 150, easing = Motion.Out), label = "press")
@@ -334,10 +334,21 @@ fun Sentence(parts: List<Part>, modifier: Modifier = Modifier, style: TextStyle 
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // A line as tall as the blank, so the words centre in it and share the sentence's baseline.
-                        val shown = (listOf(part.value) + part.shorter).let { all -> all.firstOrNull { fits(it, part.after) } ?: all.last() }
-                        Text(shown, style = blankStyle, color = a.accent, softWrap = false, maxLines = 1)
+                        val fitting = (listOf(part.value) + part.shorter).firstOrNull { fits(it, part.after) }
+                        // When no wording fits on a line, as with large text, the shortest one wraps onto a second
+                        // line inside the blank rather than running off the card (Davor, 18 Dec).
+                        // It breaks before its last "and", so the blank is as wide as its longer line and the arrow and
+                        // full stop follow the last word.
+                        val last = (listOf(part.value) + part.shorter).last()
+                        val shown = fitting ?: last.lastIndexOf(" and ").let { i -> if (i > 0) last.substring(0, i) + "\n" + last.substring(i + 1) else last }
+                        Text(shown, style = blankStyle, color = a.accent, softWrap = fitting == null && '\n' !in shown,
+                            maxLines = if (fitting == null) 2 else 1, modifier = Modifier.weight(1f, fill = false))
                         Spacer(Modifier.width(3.dp))
-                        Caret(a.accent)
+                        // On a two-line blank the arrow sits on the last line, beside the last word.
+                        val wrapped = fitting == null
+                        Box(if (wrapped) Modifier.align(Alignment.Bottom).padding(bottom = with(density) { (blankStyle.lineHeight.toDp() - 11.dp) / 2 }) else Modifier) {
+                            Caret(a.accent)
+                        }
                     }
                     }
                     if (part.after.isNotEmpty()) Text(part.after, style = style, color = a.ink, softWrap = false)
