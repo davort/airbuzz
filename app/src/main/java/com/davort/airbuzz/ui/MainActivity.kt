@@ -492,8 +492,9 @@ fun PausedCard(s: AirSettings, now: Long, onResume: () -> Unit, onClick: () -> U
             Pill("Resume", onResume, small = true)
         }
         Text(
-            (ringsAnyway(s)?.let { "Only $it can ring your Fitbit Air until then." } ?: if (s.timerRing) "Only timers ring your Fitbit Air until then." else "Nothing buzzes until then.") +
-                if (s.timerRing && ringsAnyway(s) != null) " Timers still ring." else "",
+            // Checked against Emil's writing rules (Davor, 22 Dec): no "Only" when timers ring too.
+            ringsAnyway(s)?.let { if (s.timerRing) "$it can still ring your Fitbit Air until then, and so can timers." else "Only $it can ring your Fitbit Air until then." }
+                ?: if (s.timerRing) "Only timers ring your Fitbit Air until then." else "Nothing buzzes until then.",
             style = Type.small, color = a.muted,
         )
     }

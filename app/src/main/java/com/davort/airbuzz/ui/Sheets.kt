@@ -716,8 +716,8 @@ fun TimersSheet(engine: Engine, s: Settings, onClose: () -> Unit) {
                 }
             }
         }
-        Text("Your Fitbit Air buzzes once a second for up to a minute, even during quiet times and pauses. " +
-            "Stop the timer or add time to silence it.", style = Type.small.copy(lineBreak = LineBreak.Paragraph), color = a.muted)
+        Text("Your Fitbit Air buzzes every second for up to a minute, even during quiet times and pauses. " +
+            "Stop the timer or add time, and it stops.", style = Type.small.copy(lineBreak = LineBreak.Paragraph), color = a.muted)
     }
 }
 
@@ -866,9 +866,10 @@ fun PauseSheet(engine: Engine, s: Settings, onClose: () -> Unit) {
         } else engine.store.update { it.copy(pausedUntil = until) }
         onClose()
     }) {
-        PauseBody(options, choice, (ringsAnyway(s)?.let { "$it still ${ring(ringingAnyway(s).size)} while paused, but not when AirBuzz is off." }
-            ?: if (s.timerRing) "Only timers ring while paused, but not when AirBuzz is off." else "Nothing buzzes while paused.") +
-            if (s.timerRing && ringsAnyway(s) != null) " Timers still ring too." else "") { choice = it }
+        PauseBody(options, choice, ringsAnyway(s)?.let {
+            if (s.timerRing) "$it still ${ring(ringingAnyway(s).size)} while paused, and so do timers. Neither rings when AirBuzz is off."
+            else "$it still ${ring(ringingAnyway(s).size)} while paused, but not when AirBuzz is off."
+        } ?: if (s.timerRing) "Only timers ring while paused, but not when AirBuzz is off." else "Nothing buzzes while paused.") { choice = it }
     }
 }
 
