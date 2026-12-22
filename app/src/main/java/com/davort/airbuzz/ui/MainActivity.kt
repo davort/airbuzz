@@ -707,7 +707,7 @@ fun describe(e: Entry): Pair<String, String> {
 /** Why an alert was ignored, in the words the screens use. */
 fun reasonLabel(e: Entry): String = when (e.reason) {
     null -> if (e.result == com.davort.airbuzz.data.Result.MERGED) "Within 15 s" else "Ignored"
-    "not chosen" -> "Not chosen"
+    "not chosen" -> if (e.kind == Kind.TIMER) "Timers off" else "Not chosen"
     "chat not chosen" -> "Chat not chosen"
     "silent on the phone" -> "Silent on the phone"
     "quiet hours" -> "At night"
@@ -717,7 +717,9 @@ fun reasonLabel(e: Entry): String = when (e.reason) {
     // The app took its notification back before the Air answered, usually because it was read elsewhere (Davor, 17 Nov).
     // A no-break space keeps "first" with the app's name, so a wrap never leaves it alone on a line.
     // A call that ended before the band answered; on a missed call this reads "Missed call, ended before your Fitbit Air rang".
-    "stopped ringing before the Fitbit Air was reached" -> "Ended before your Fitbit\u00A0Air rang"
+    // A timer that was stopped or extended first reads "Timer, stopped before your Fitbit Air rang".
+    // No-break spaces keep "Fitbit Air rang" together, so "rang" never wraps alone (design thread, 22 Dec).
+    "stopped ringing before the Fitbit Air was reached" -> "${if (e.kind == Kind.TIMER) "Stopped" else "Ended"} before your Fitbit\u00A0Air\u00A0rang"
     "gone from the phone before the Fitbit Air was reached" -> "Not buzzed · cleared by ${e.appLabel}\u00A0first"
     else -> e.reason.replaceFirstChar { it.uppercase() }
 }

@@ -37,6 +37,7 @@ class TimerRingsTest {
     }
 
     @Test fun anUpdateAfterEnablingDoesNotReplayAnOldExpiry() {
+        assertEquals(Post.QUIET, fire(Settings(enabled = true)))
         assertEquals(Post.IGNORE, fire(Settings(enabled = true)))
         assertEquals(Post.IGNORE, fire())
         timers.removed("timer")
