@@ -31,7 +31,7 @@ class AlertListener : NotificationListenerService() {
     private val lastText = HashMap<String, Int>()
     /** Which calls ring the Fitbit Air, and when their rings carry on or end. */
     private val rings = CallRings()
-    private val timers = TimerRings()
+    private val timers = TimerRings { engine.note(it) }
     /** The last call-diagnostic line per notification key, so a dialer's updates log only when something changes. */
     private val callShape = HashMap<String, String>()
     /** Why a chosen app's notification last didn't count as a new message, per key, so each reason logs once. */

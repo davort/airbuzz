@@ -9,7 +9,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TimerRingsTest {
-    private val timers = TimerRings()
+    private val notes = ArrayList<String>()
+    private val timers = TimerRings { notes += it }
     private val clock = "com.google.android.deskclock"
     private val on = Settings(enabled = true, timerRing = true, apps = setOf(clock))
 
@@ -41,6 +42,25 @@ class TimerRingsTest {
         timers.removed("timer")
         assertEquals(Post.IGNORE, fire(on.copy(enabled = false)))
         assertEquals(Post.IGNORE, fire())
+    }
+
+    @Test fun eachIgnoredGoogleClockNotificationLogsOnceWithItsReason() {
+        fire(Settings(enabled = true))
+        fire(Settings(enabled = true))
+        timers.removed("timer")
+        fire(on.copy(enabled = false))
+        timers.removed("timer")
+        timers.posted("alarm", clock, 2147483645, "Firing", on)
+        timers.posted("alarm", clock, 2147483645, "Firing", on)
+        timers.removed("alarm")
+        timers.posted("alarm", clock, 2147483645, "Firing", on)
+        assertEquals(Post.START, fire())
+        assertEquals(listOf(
+            "Google Clock timer ignored: Home says timers stay quiet",
+            "Google Clock timer ignored: AirBuzz is off",
+            "Google Clock notification ignored: ID 2147483645, channel Firing",
+            "Google Clock notification ignored: ID 2147483645, channel Firing",
+        ), notes)
     }
 
     @Test fun temporaryPauseAndQuietSettingsDoNotSilenceTimers() {
