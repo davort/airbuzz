@@ -713,7 +713,7 @@ fun ActivityScreen(engine: Engine, open: (SheetKind) -> Unit, openChats: (String
                 .graphicsLayer { translationX = shift.value; alpha = fade.value }, height = 44.dp, tall = 26.dp, short = 9.dp, hours = true, line = if (daysAgo == 0) Modifier.todayLine() else Modifier)
         }
         if (!compact) Box(dayFade) { Totals(buzzed, ignored, 40, 44, 40, Alignment.Start) }
-        Text("AirBuzz saw ${if (day.size == 1) "1 call or message" else "${day.size} calls and messages"} $word. Ignored ones reached your phone, but your rules kept them off your wrist. Tap an app to let it buzz.",
+        Text("AirBuzz saw ${if (day.size == 1) "1 alert" else "${day.size} alerts"} $word. Ignored ones reached your phone, but your rules kept them off your wrist. Tap an app to let it buzz.",
             style = Type.small, color = a.muted, modifier = dayFade.padding(vertical = 8.dp))
         Seg(listOf(0 to "All", 1 to "Buzzed", 2 to "Ignored"), filter, track = LocalAirColors.current.surface) { filter = it }
         Column(dayFade, verticalArrangement = Arrangement.spacedBy(12.dp)) {

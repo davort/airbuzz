@@ -59,6 +59,7 @@ class AlertListener : NotificationListenerService() {
         val engine = engine
         when (timers.posted(sbn.key, sbn.packageName, sbn.id, n.channelId, engine.settings)) {
             TimerRings.Post.START -> return engine.onTimer(sbn.key, sbn.postTime)
+            TimerRings.Post.QUIET -> return engine.onQuietTimer()
             TimerRings.Post.STOP -> return engine.stopTimers(sbn.key)
             TimerRings.Post.IGNORE -> return
             TimerRings.Post.OTHER -> Unit

@@ -464,6 +464,11 @@ class Engine(private val app: Context) {
         pump()
     }
 
+    /** A timer that ended while Home says timers stay quiet: shown in Activity as ignored, with nothing sent to the band. */
+    fun onQuietTimer() {
+        log.add(Entry(System.currentTimeMillis(), Kind.TIMER, TimerRings.CLOCK, "Google Clock", null, null, Result.SKIPPED, "not chosen"))
+    }
+
     fun stopTimers(key: String? = null) = stopRings { it.timerKey != null && (key == null || it.timerKey == key) }
 
     // Messages
