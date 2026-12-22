@@ -320,7 +320,9 @@ class Engine(private val app: Context) {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
         }
-        ContextCompat.registerReceiver(app, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        // Protected broadcasts sent by non-SYSTEM_UID system processes (SystemUI for ACTION_USER_PRESENT,
+        // Bluetooth service for ACTION_STATE_CHANGED) are silently dropped on Android 14+ with RECEIVER_NOT_EXPORTED.
+        ContextCompat.registerReceiver(app, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         // Pause and Turn off are set from the screens, so follow the settings rather than each place that changes them.
         MainScope().launch { store.settings.collect(::onSettings) }
     }
