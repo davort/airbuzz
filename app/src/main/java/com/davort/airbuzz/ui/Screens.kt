@@ -796,17 +796,22 @@ fun SetupScreen(engine: Engine, go: (Screen) -> Unit, onBack: () -> Unit) {
     val fixer = rememberFixer(go) { error = it }
     val testedOk = entries.any { it.kind == Kind.TEST && it.fate == Fate.BUZZED }
     val checks = remember(tick, testedOk) { Setup.checks(context, testedOk) }
+    val stacked = largeText()
     Page {
         ScreenBar("Setup checklist", onBack = onBack)
         Group(checks.map { c ->
             @Composable {
+                val action: @Composable () -> Unit = {
+                    if (c.done != true && c.fix != null) Pill(c.fixLabel ?: "Fix", { error = null; fixer(c.fix) }, filled = false, small = true)
+                }
                 GroupRow {
                     Dot(when (c.done) { true -> a.ok; false -> a.warn; null -> a.muted }, 10.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(c.title, style = Type.bodyMedium, color = a.ink)
-                        Text(c.detail, style = Type.small, color = a.muted)
+                        Text(c.title, style = Type.bodyMedium.copy(lineBreak = LineBreak.Heading), color = a.ink)
+                        Text(c.detail, style = Type.small.copy(lineBreak = LineBreak.Paragraph), color = a.muted)
+                        if (stacked) action()
                     }
-                    if (c.done != true && c.fix != null) Pill(c.fixLabel ?: "Fix", { error = null; fixer(c.fix) }, filled = false, small = true)
+                    if (!stacked) action()
                 }
             }
         })
