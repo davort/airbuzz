@@ -130,7 +130,7 @@ private val Screen.parent get() = when (this) {
     else -> Screen.HOME
 }
 
-enum class SheetKind { PEOPLE, APPS, PATTERN, TIMERS, QUIET, PAUSE, CHATS }
+enum class SheetKind { PEOPLE, APPS, PATTERN, TIMERS, QUIET, PAUSE, CHATS, ALERT }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -178,6 +178,9 @@ fun App(engine: Engine, settings: AirSettings) {
     var chatPkg by rememberSaveable { mutableStateOf("") }
     var chatsFromApps by rememberSaveable { mutableStateOf(false) }
     val openChats: (String, Boolean) -> Unit = { pkg, fromApps -> chatPkg = pkg; chatsFromApps = fromApps; sheet = SheetKind.CHATS }
+    // The alert an Activity card opened, by its time, and the day Activity showed.
+    var alertAt by rememberSaveable { mutableStateOf(0L) }
+    var alertDay by rememberSaveable { mutableIntStateOf(0) }
     var licence by rememberSaveable { mutableIntStateOf(0) }
     // Test buzz and the setup checklist each have more than one way in, so Back returns to the page that opened them,
     // such as Settings rather than Home (issue #10). Activity opens only from Home.
@@ -205,7 +208,7 @@ fun App(engine: Engine, settings: AirSettings) {
             AnimatedContent(if (inSheet) Screen.HOME else screen, label = "page", transitionSpec = { graphPageChange(targetState.depth > initialState.depth) }) { shown ->
                 CompositionLocalProvider(LocalPageShare provides PageShare(this@SharedTransitionLayout, this, screen == Screen.ACTIVITY)) {
                     when (shown) {
-                        Screen.ACTIVITY -> ActivityScreen(engine, open, { openChats(it, false) }, back)
+                        Screen.ACTIVITY -> ActivityScreen(engine, { e, d -> alertAt = e.time; alertDay = d; sheet = SheetKind.ALERT }, back)
                         else -> Home(engine, settings, sheet, go, open)
                     }
                 }
@@ -242,6 +245,7 @@ fun App(engine: Engine, settings: AirSettings) {
             SheetKind.TIMERS -> TimersSheet(engine, settings, close)
             SheetKind.QUIET -> QuietSheet(engine, settings, close)
             SheetKind.PAUSE -> PauseSheet(engine, settings, close)
+            SheetKind.ALERT -> AlertSheet(engine, settings, alertAt, alertDay, close, { sheet = it }) { openChats(it, false) }
             SheetKind.CHATS -> ChatsSheet(engine, settings, chatPkg) { sheet = if (chatsFromApps) SheetKind.APPS else null }
             null -> {}
         }

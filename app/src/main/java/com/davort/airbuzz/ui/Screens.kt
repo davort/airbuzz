@@ -51,12 +51,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -636,16 +638,17 @@ fun Timeline(steps: List<Step>, liveMs: Long?, endMs: Long?, failed: Boolean) {
     }
 }
 
-private val dayFormat = SimpleDateFormat("EEE d MMM", Locale.getDefault())
+internal val dayFormat = SimpleDateFormat("EEE d MMM", Locale.getDefault())
 
-/** One day at a time (decision 32), totals in the top bar when they fit (decision 31), ignored alerts by source. */
+/** One day at a time (decision 32), totals in the top bar when they fit (decision 31), every alert newest first. */
 @Composable
-fun ActivityScreen(engine: Engine, open: (SheetKind) -> Unit, openChats: (String) -> Unit, onBack: () -> Unit) {
+fun ActivityScreen(engine: Engine, openAlert: (Entry, Int) -> Unit, onBack: () -> Unit) {
     val a = LocalAirColors.current
     val entries by engine.log.entries.collectAsStateWithLifecycle()
     val now = rememberNow()
-    var daysAgo by remember { mutableIntStateOf(0) }
-    var filter by remember { mutableIntStateOf(2) } // 0 all, 1 buzzed, 2 ignored
+    // Saved, so the day and tab survive an alert sheet and a configuration change. Activity opens on All (Davor, 23 Dec).
+    var daysAgo by rememberSaveable { mutableIntStateOf(0) }
+    var filter by rememberSaveable { mutableIntStateOf(0) } // 0 all, 1 buzzed, 2 ignored
     val start = dayStart(daysAgo, now)
     val day = entries.filter { it.time in start until start + 86_400_000L && it.kind != Kind.TEST }
     val buzzed = day.count { it.fate == Fate.BUZZED }
@@ -713,30 +716,28 @@ fun ActivityScreen(engine: Engine, open: (SheetKind) -> Unit, openChats: (String
                 .graphicsLayer { translationX = shift.value; alpha = fade.value }, height = 44.dp, tall = 26.dp, short = 9.dp, hours = true, line = if (daysAgo == 0) Modifier.todayLine() else Modifier)
         }
         if (!compact) Box(dayFade) { Totals(buzzed, ignored, 40, 44, 40, Alignment.Start) }
-        Text("AirBuzz saw ${if (day.size == 1) "1 alert" else "${day.size} alerts"} $word. Ignored ones reached your phone, but your rules kept them off your wrist. Tap an app to let it buzz.",
-            style = Type.small, color = a.muted, modifier = dayFade.padding(vertical = 8.dp))
+        Text("AirBuzz saw ${if (day.size == 1) "1 alert" else "${day.size} alerts"} $word. Ignored ones reached your phone, but your rules kept them off your\u00A0wrist.",
+            style = Type.small.copy(lineBreak = LineBreak.Paragraph), color = a.muted, modifier = dayFade.padding(vertical = 8.dp))
         Seg(listOf(0 to "All", 1 to "Buzzed", 2 to "Ignored"), filter, track = LocalAirColors.current.surface) { filter = it }
         Column(dayFade, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (filter == 2) {
-            val sources = day.filter { it.fate == Fate.IGNORED }.groupBy { source(it) }.entries.sortedByDescending { it.value.size }
-            if (sources.isEmpty()) Text("Nothing was ignored $word.", style = Type.small, color = a.muted)
-            else Group(sources.map { (src, list) ->
-                @Composable {
-                    // Only a row with a setting behind it can be tapped; it says where it leads and has the chevron
-                    // (#31). A row such as "cleared by WhatsApp first" has nothing to change, so it shows neither.
-                    val e = list.first()
-                    val kind = sheetFor(e)
-                    GroupRow(kind?.let { { if (it == SheetKind.CHATS) openChats(e.pkg) else open(it) } }, vertical = 10.dp) {
-                        // A long reason, such as "cleared by WhatsApp first", takes a second line rather than being cut.
-                        TwoLine(src.first, Modifier.weight(1f)) {
-                            Sub(src.second)
-                            kind?.let { Text("Change in ${if (it == SheetKind.CHATS) "${e.appLabel} chats" else sheetName(it)}", style = Type.smallMedium, color = a.accent) }
+            // The same timeline as All, kept to ignored alerts, newest first (design thread, 23 Dec). Every card opens
+            // the alert sheet, which groups the day's alerts with the same source and reason; the list never does.
+            val rows = day.filter { it.fate == Fate.IGNORED }.reversed()
+            if (rows.isEmpty()) Text("Nothing was ignored $word.", style = Type.small, color = a.muted)
+            else {
+                Text("Tap an alert to see why it didn’t buzz.", style = Type.small, color = a.muted)
+                Group(rows.map { e ->
+                    @Composable {
+                        GroupRow({ openAlert(e, daysAgo) }, vertical = 12.dp) {
+                            Box(Modifier.height(24.dp).widthIn(min = 44.dp).align(Alignment.Top), contentAlignment = Alignment.CenterStart) { Label(timeOf(e.time)) }
+                            // A long reason, such as "cleared by WhatsApp first", takes a second line rather than being cut.
+                            TwoLine(describe(e).first, Modifier.weight(1f)) { Sub(ignoredWhy(e)) }
+                            GlyphIcon(Glyph.CHEVRON, 18.dp, a.muted)
                         }
-                        Text("${list.size}", style = Type.bodyMedium.copy(fontFeatureSettings = "tnum"), color = a.ink)
-                        if (kind != null) GlyphIcon(Glyph.CHEVRON, 18.dp, a.muted) else Spacer(Modifier.width(18.dp))
                     }
-                }
-            })
+                })
+            }
         } else {
             val rows = day.filter { filter == 0 || it.fate == Fate.BUZZED }.reversed()
             if (rows.isEmpty()) Text("Nothing ${if (filter == 1) "buzzed" else "happened"} $word.", style = Type.small, color = a.muted)
@@ -746,35 +747,9 @@ fun ActivityScreen(engine: Engine, open: (SheetKind) -> Unit, openChats: (String
     }
 }
 
-/**
- * Who or what an ignored alert came from, and why, as (name, reason). It is also the Ignored tab's grouping key, so one
- * person's missed calls get their own row instead of hiding among their other calls.
- */
-private fun source(e: Entry): Pair<String, String> =
-    if (e.kind == Kind.CALL) (e.who ?: "Unknown caller") to "${if (e.missed) "Missed call" else "Call"} · ${reasonLabel(e)}"
-    // A chat that wasn't ticked is its own row, as "WhatsApp · Design team", so a tap opens that app’s chats.
-    else if (e.reason == "chat not chosen" && e.who != null) "${e.appLabel} · ${e.who}" to reasonLabel(e)
-    else e.appLabel to reasonLabel(e)
-
-/** The sheet whose choice decided an ignored alert, so one tap can change it. */
-private fun sheetFor(e: Entry): SheetKind? = when (e.reason) {
-    "not chosen" -> when (e.kind) { Kind.CALL -> SheetKind.PEOPLE; Kind.TIMER -> SheetKind.TIMERS; else -> SheetKind.APPS }
-    "chat not chosen" -> SheetKind.CHATS
-    "quiet hours", "phone in use", "Do Not Disturb" -> SheetKind.QUIET
-    "paused" -> SheetKind.PAUSE
-    else -> null
-}
-
-/** A sheet as an Activity row names it, the same words as its title. */
-private fun sheetName(kind: SheetKind) = when (kind) {
-    SheetKind.PEOPLE -> "People who ring"
-    SheetKind.APPS -> "Apps that buzz"
-    SheetKind.QUIET -> "Stay quiet"
-    SheetKind.PAUSE -> "Pause"
-    SheetKind.PATTERN -> "Pattern"
-    SheetKind.TIMERS -> "Google Clock timers"
-    SheetKind.CHATS -> "Chats"
-}
+/** An ignored card's second line: the reason, after "Call" or "Missed call" for a call so missed calls stand apart. */
+private fun ignoredWhy(e: Entry): String =
+    if (e.kind == Kind.CALL) "${if (e.missed) "Missed call" else "Call"} · ${reasonLabel(e)}" else reasonLabel(e)
 
 @Composable
 private fun Totals(buzzed: Int, ignored: Int, size: Int, line: Int, gap: Int, align: Alignment.Horizontal) {
