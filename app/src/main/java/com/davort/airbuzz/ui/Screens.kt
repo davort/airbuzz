@@ -734,11 +734,11 @@ fun ActivityScreen(engine: Engine, openAlert: (Entry, Int) -> Unit, onBack: () -
                         GroupRow({ openAlert(e, daysAgo) }, vertical = 12.dp) {
                             if (time.above) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Label(timeOf(e.time))
-                                TwoLine(describe(e).first) { Sub(ignoredWhy(e)) }
+                                IgnoredTitle(e)
                             } else {
                                 Box(Modifier.height(24.dp).width(time.width).align(Alignment.Top), contentAlignment = Alignment.CenterStart) { Label(timeOf(e.time)) }
                                 // A long reason, such as "cleared by WhatsApp first", takes a second line rather than being cut.
-                                TwoLine(describe(e).first, Modifier.weight(1f)) { Sub(ignoredWhy(e)) }
+                                IgnoredTitle(e, Modifier.weight(1f))
                             }
                             GlyphIcon(Glyph.CHEVRON, 18.dp, a.muted)
                         }
@@ -751,6 +751,15 @@ fun ActivityScreen(engine: Engine, openAlert: (Entry, Int) -> Unit, onBack: () -
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { rows.forEach { HistoryRow(it, time) } }
         }
         }
+    }
+}
+
+/** An ignored card's title and reason. A long title wraps in balanced lines, so a name never ends alone on its line. */
+@Composable
+private fun IgnoredTitle(e: Entry, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(describe(e).first, style = Type.bodyMedium.copy(lineBreak = LineBreak.Heading), color = LocalAirColors.current.ink)
+        Sub(ignoredWhy(e))
     }
 }
 
