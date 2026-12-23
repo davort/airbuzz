@@ -1,20 +1,17 @@
 package com.davort.airbuzz.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,9 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -230,14 +225,16 @@ fun AlertSheet(engine: Engine, s: Settings, at: Long, daysAgo: Int, onClose: () 
     }
 }
 
-/** "Timers can ring now", with Undo while the change made in this sheet can still be taken back. */
+/**
+ * "Timers can ring now" as plain text in line with the sheet, with a small Undo pill on the right while the change made
+ * in this sheet can still be taken back (design thread, 23 Dec). A rule that was already on shows the text alone.
+ */
 @Composable
 private fun Confirmation(text: String, undo: (() -> Unit)?) {
     val a = LocalAirColors.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(Radius.NOTE)).background(if (a.dark) a.tint else a.tintStrong)
-        .padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = Type.bodyMedium.copy(lineBreak = LineBreak.Heading), color = a.ink, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
-        if (undo != null) Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = undo).padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center) { Text("Undo", style = Type.bodyMedium, color = a.accent) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(text, style = Type.bodyMedium.copy(lineBreak = LineBreak.Heading), color = a.ink, modifier = Modifier.weight(1f))
+        // The pill draws 40 dp tall; its touch target is 48 dp.
+        if (undo != null) Pill("Undo", undo, Modifier.minimumInteractiveComponentSize(), filled = false, small = true)
     }
 }
