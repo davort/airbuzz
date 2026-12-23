@@ -59,6 +59,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -670,18 +671,27 @@ fun AirShelf(problem: Problem?, live: Boolean, syncing: Boolean, reached: String
 
 /** One alert in two lines: the app and who on the first, what happened on the second, so a reason is never cut. */
 @Composable
-fun HistoryRow(e: Entry) {
+fun HistoryRow(e: Entry, time: TimeColumn? = null) {
     val a = LocalAirColors.current
     val (title, detail) = describe(e)
-    Row(Modifier.fillMaxWidth()) {
-        // The time and the bar line up with the first line.
-        Box(Modifier.height(24.dp).widthIn(min = 44.dp), contentAlignment = Alignment.CenterStart) { Label(timeOf(e.time)) }
-        HGap(10)
-        Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) { BarMark(e.fate) }
-        HGap(10)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = Type.bodyMedium, color = if (e.fate == Fate.IGNORED) a.muted else a.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(detail, style = Type.small, color = if (e.fate == Fate.FAILED) a.warn else a.muted)
+    // Activity passes its list's shared column; Home keeps a 44 dp minimum.
+    Column(Modifier.fillMaxWidth()) {
+        if (time?.above == true) Label(timeOf(e.time))
+        Row(Modifier.fillMaxWidth()) {
+            // The time and the bar line up with the first line.
+            if (time?.above != true) {
+                Box(Modifier.height(24.dp).then(if (time != null) Modifier.width(time.width) else Modifier.widthIn(min = 44.dp)),
+                    contentAlignment = Alignment.CenterStart) { Label(timeOf(e.time)) }
+                HGap(10)
+            }
+            Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) { BarMark(e.fate) }
+            HGap(10)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // With large text the title wraps rather than being cut.
+                Text(title, style = Type.bodyMedium, color = if (e.fate == Fate.IGNORED) a.muted else a.ink,
+                    maxLines = if (time?.above == true) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+                Text(detail, style = Type.small, color = if (e.fate == Fate.FAILED) a.warn else a.muted)
+            }
         }
     }
 }

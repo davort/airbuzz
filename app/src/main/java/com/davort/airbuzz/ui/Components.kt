@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.LineBreak
 import com.davort.airbuzz.data.ChatBook
@@ -266,6 +267,28 @@ fun Caret(color: Color) {
 @Composable
 fun Label(text: String, modifier: Modifier = Modifier, color: Color = LocalAirColors.current.muted, wrap: Boolean = false) {
     Text(text.uppercase(), style = Type.label, color = color, maxLines = if (wrap) 2 else 1, softWrap = wrap, modifier = modifier)
+}
+
+/**
+ * The time column one list shares: as wide as the widest time this phone writes (a two-digit hour, morning and evening,
+ * in its time format and text size) and never under 44 dp, so 9:45 and 10:05 start their titles at the same place.
+ * When that column would take more than a fifth of the screen, as with large text, the times sit [above] their titles.
+ */
+class TimeColumn(val width: Dp, val above: Boolean)
+
+@Composable
+fun rememberTimeColumn(): TimeColumn {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val screen = LocalConfiguration.current.screenWidthDp
+    val samples = listOf(10, 22).map { h ->
+        timeOf(java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, h); set(java.util.Calendar.MINUTE, 58) }.timeInMillis).uppercase()
+    }
+    return remember(samples, density, screen) {
+        val px = samples.maxOf { measurer.measure(it, Type.label, softWrap = false, maxLines = 1).size.width }
+        val width = maxOf(44.dp, with(density) { px.toDp() })
+        TimeColumn(width, width > (screen / 5).dp)
+    }
 }
 
 // Sentences with blanks (decision 11).

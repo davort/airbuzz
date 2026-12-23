@@ -719,6 +719,8 @@ fun ActivityScreen(engine: Engine, openAlert: (Entry, Int) -> Unit, onBack: () -
         Text("AirBuzz saw ${if (day.size == 1) "1 alert" else "${day.size} alerts"} $word. Ignored ones reached your phone, but your rules kept them off your\u00A0wrist.",
             style = Type.small.copy(lineBreak = LineBreak.Paragraph), color = a.muted, modifier = dayFade.padding(vertical = 8.dp))
         Seg(listOf(0 to "All", 1 to "Buzzed", 2 to "Ignored"), filter, track = LocalAirColors.current.surface) { filter = it }
+        // One time column for the day's list, so 9:45 and 10:05 line up (design thread, 23 Dec).
+        val time = rememberTimeColumn()
         Column(dayFade, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (filter == 2) {
             // The same timeline as All, kept to ignored alerts, newest first (design thread, 23 Dec). Every card opens
@@ -730,9 +732,14 @@ fun ActivityScreen(engine: Engine, openAlert: (Entry, Int) -> Unit, onBack: () -
                 Group(rows.map { e ->
                     @Composable {
                         GroupRow({ openAlert(e, daysAgo) }, vertical = 12.dp) {
-                            Box(Modifier.height(24.dp).widthIn(min = 44.dp).align(Alignment.Top), contentAlignment = Alignment.CenterStart) { Label(timeOf(e.time)) }
-                            // A long reason, such as "cleared by WhatsApp first", takes a second line rather than being cut.
-                            TwoLine(describe(e).first, Modifier.weight(1f)) { Sub(ignoredWhy(e)) }
+                            if (time.above) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Label(timeOf(e.time))
+                                TwoLine(describe(e).first) { Sub(ignoredWhy(e)) }
+                            } else {
+                                Box(Modifier.height(24.dp).width(time.width).align(Alignment.Top), contentAlignment = Alignment.CenterStart) { Label(timeOf(e.time)) }
+                                // A long reason, such as "cleared by WhatsApp first", takes a second line rather than being cut.
+                                TwoLine(describe(e).first, Modifier.weight(1f)) { Sub(ignoredWhy(e)) }
+                            }
                             GlyphIcon(Glyph.CHEVRON, 18.dp, a.muted)
                         }
                     }
@@ -741,7 +748,7 @@ fun ActivityScreen(engine: Engine, openAlert: (Entry, Int) -> Unit, onBack: () -
         } else {
             val rows = day.filter { filter == 0 || it.fate == Fate.BUZZED }.reversed()
             if (rows.isEmpty()) Text("Nothing ${if (filter == 1) "buzzed" else "happened"} $word.", style = Type.small, color = a.muted)
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { rows.forEach { HistoryRow(it) } }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { rows.forEach { HistoryRow(it, time) } }
         }
         }
     }

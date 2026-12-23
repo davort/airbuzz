@@ -3,12 +3,13 @@ package com.davort.airbuzz.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -192,12 +193,18 @@ fun AlertSheet(engine: Engine, s: Settings, at: Long, daysAgo: Int, onClose: () 
     Sheet(sourceName(picked), onClose) {
         Label("${reasonLabel(picked)} · ${list.size}\u00A0$word", wrap = true)
         val shown = if (expanded || list.size <= SHOWN) list else list.take(SHOWN)
+        val time = rememberTimeColumn()
         val state = rememberLazyListState(initialFirstVisibleItemIndex = if (expanded) (index - 1).coerceAtLeast(0) else 0)
         LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 240.dp).edgeFades(state, a.surface), state) {
             itemsIndexed(shown, key = { _, e -> e.time }) { i, e ->
                 LineRow(i == 0) {
-                    Box(Modifier.widthIn(min = 56.dp)) { Label(timeOf(e.time)) }
-                    Text(rowLabel(e, chatTitle), style = Type.body, color = a.ink, modifier = Modifier.weight(1f))
+                    if (time.above) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Label(timeOf(e.time))
+                        Text(rowLabel(e, chatTitle), style = Type.body, color = a.ink)
+                    } else {
+                        Box(Modifier.width(time.width)) { Label(timeOf(e.time)) }
+                        Text(rowLabel(e, chatTitle), style = Type.body, color = a.ink, modifier = Modifier.weight(1f))
+                    }
                 }
             }
             if (shown.size < list.size) item(key = "more") {
