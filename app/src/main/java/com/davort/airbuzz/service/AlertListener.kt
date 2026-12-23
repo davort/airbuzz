@@ -24,10 +24,10 @@ import com.davort.airbuzz.rules.Rules
 
 /**
  * Sees every notification (with the user's permission) and passes calls, timers and messages to the engine.
- * No notification text is stored; only the app, the caller or chat name, and what AirBuzz did.
+ * A notification title used as a caller or chat name can contain message text.
  */
 class AlertListener : NotificationListenerService() {
-    /** Text of the last notification seen per key, so silent updates don't count as new messages. */
+    /** Hash of the last notification's text per key, so silent updates don't count as new messages. */
     private val lastText = HashMap<String, Int>()
     /** Which calls ring the Fitbit Air, and when their rings carry on or end. */
     private val rings = CallRings()

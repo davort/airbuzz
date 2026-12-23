@@ -1,6 +1,6 @@
 # AirBuzz privacy policy
 
-Effective 12 December 2026.
+Effective 23 December 2026.
 
 AirBuzz is published by Misek AB. For questions about this policy or your data, write to support@airbuzz.me.
 
@@ -8,15 +8,15 @@ AirBuzz is published by Misek AB. For questions about this policy or your data, 
 
 Everything AirBuzz keeps stays on your phone, in storage only AirBuzz can read. Android's backup and phone-to-phone transfer are turned off for AirBuzz, so none of it is copied to the cloud or to a new phone.
 
-- **Alerts.** AirBuzz reads your notifications to recognise calls and messages, so it can make your Fitbit Air buzz. For each one it keeps the app, the caller or chat name, the app's ID for the chat, the caller's number when the call shows one, and what it did (for example "buzzed" or "skipped during quiet times"). Activity shows up to one week of alerts.
-- **Message text.** AirBuzz never stores the text of a message.
+- **Alerts.** AirBuzz reads notifications to decide when to make your Fitbit Air buzz. Activity shows up to a week of alerts, including ones AirBuzz ignored. It shows the app, the time and what AirBuzz did. AirBuzz also saves the caller or chat name, the caller's number and the app's ID for the chat when available.
+- **Notification titles.** AirBuzz can save a notification's title as a caller or chat name, even for apps you haven't chosen to buzz. Some apps put message text in the title. Dismissing the notification doesn't remove the title from Activity. The title can also appear in your recent chats or in a notification from AirBuzz if a buzz didn't reach your Fitbit Air.
 - **The people you choose.** You pick people with Android's contact picker. AirBuzz keeps only their names and phone numbers. Unless you allow it to list contacts (below), it can't read the rest of your contacts.
 - **Callers you hide from "Called recently"**: their number, or their name when there is none, so they stay hidden.
 - **Your Fitbit Air's battery**: its last reading (the percentage, whether it was charging, and when), to show it in AirBuzz.
 - **Your settings**, such as the apps you choose, quiet times, the vibration strength and the look of the app.
 - **Chats.** For apps that name their chats (such as WhatsApp, Telegram and Discord), AirBuzz keeps the name of each chat, person or group that sent you a notification, the app's ID for it and whether it is a group, so you can choose which chats buzz. It also keeps a small copy of the picture that chat's notification shows, to show it in that list. AirBuzz keeps the chats you choose with your settings.
 - **Contacts, only if you allow it.** When you open an app's chats, AirBuzz asks whether to list your contacts who use that app, and you can say Not now. If you allow it, AirBuzz reads only the names and photos of your contacts who use WhatsApp or Telegram, to show them in that list. It doesn't copy or keep them; it reads them again each time you open the list. A contact you tick is kept by name with your settings, like a chat. You can take the permission back at any time in Android's settings.
-- **A step log** that helps find out why an alert didn't buzz. It records which apps posted notifications and when, what AirBuzz did, timings, whether Bluetooth is on, the strength of the Bluetooth signal to your Fitbit Air, your phone's battery level and your Fitbit Air's. It never contains message text, caller names or numbers. **Share log** includes up to 1,000 of the most recent steps from the past week.
+- **A step log** that helps find out why an alert didn't buzz. It records which apps posted notifications and when, what AirBuzz did, timings, whether Bluetooth is on, the strength of the Bluetooth signal to your Fitbit Air, your phone's battery level and your Fitbit Air's. This log is separate from Activity. It leaves out notification titles, message text, caller names and phone numbers. **Share log** includes up to 1,000 of the most recent steps from the past week.
 
 ## When AirBuzz deletes old records
 

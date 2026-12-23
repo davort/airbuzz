@@ -29,6 +29,9 @@ data class Check(val title: String, val detail: String, val done: Boolean?, val 
 enum class Fix { NEARBY, NOTIFICATIONS, LISTENER, PAIR, COMPANION, AUTOSTART, TEST }
 
 object Setup {
+    const val NOTIFICATION_ACCESS_DETAIL = "AirBuzz reads notifications to decide when to buzz. " +
+        "It can save titles on your phone even for ignored alerts. Some titles contain message\u00A0text."
+
     fun hasNearby(c: Context) = Build.VERSION.SDK_INT < 31 ||
         ContextCompat.checkSelfPermission(c, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
@@ -77,8 +80,7 @@ object Setup {
         add(Check("Nearby devices", "Lets AirBuzz talk to your Fitbit Air over Bluetooth.", nearby, "Allow", Fix.NEARBY))
         add(Check("Fitbit Air paired", "Pair your Fitbit Air in the Google Health app first. AirBuzz uses that pairing.",
             if (nearby) bondedAirAddress(c) != null else null, "Open Bluetooth", Fix.PAIR))
-        add(Check("Notification access", "Lets AirBuzz see calls and messages. Nothing is stored except who they were from.",
-            hasListener(c), "Allow", Fix.LISTENER))
+        add(Check("Notification access", NOTIFICATION_ACCESS_DETAIL, hasListener(c), "Allow", Fix.LISTENER))
         add(Check("Notifications", "Shows Silence while a call rings your Fitbit Air.", hasPostNotifications(c), "Allow", Fix.NOTIFICATIONS))
         add(Check("Run in the background", "Links AirBuzz to your Fitbit Air in Android, so Android lets it keep running in the background.",
             isAssociated(c), "Link", Fix.COMPANION))

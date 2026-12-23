@@ -419,7 +419,7 @@ private fun ColumnScope.SeeAlerts(next: () -> Unit) {
     val on = remember(tick) { Setup.hasListener(context) }
     val notices = remember(tick) { Setup.hasPostNotifications(context) }
     Step({ StepFoot("Next", next, enabled = on) }) {
-        StepHead("See calls and messages", "AirBuzz reads which app a notification came from and who sent it. It never keeps message text.")
+        StepHead("See calls and\u00A0messages", Setup.NOTIFICATION_ACCESS_DETAIL)
         Group(listOf(
             { CheckRow("Notification access", if (on) "So AirBuzz sees alerts" else "Turn on AirBuzz there") {
                 if (on) Done("On") else Pill("Open", { fixer(Fix.LISTENER) }, small = true)

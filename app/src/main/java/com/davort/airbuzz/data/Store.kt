@@ -115,7 +115,7 @@ enum class Kind { CALL, MESSAGE, TEST, TIMER }
 
 enum class Result { BUZZED, MERGED, SKIPPED, FAILED }
 
-/** One alert and what AirBuzz did with it. No message text is kept, only who it was from. */
+/** One alert and what AirBuzz did with it. [who] can hold a notification title even for an ignored alert. */
 data class Entry(
     val time: Long,
     val kind: Kind,

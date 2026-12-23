@@ -151,7 +151,9 @@ Choices that came from measuring on a real Air (test app 0.2–0.4 in the privat
 - **The wrong key.** Every new Golden Gate stack is first offered a key AirBuzz doesn't have (`-10601`). Keeping the same stack up lets the band switch to `BOOTSTRAP`; restarting it fails every time.
 - **The fast-link request** (`CONNECTION_PRIORITY_HIGH`) goes out at once on the open link, but on a new connection only after AirBuzz's own session exists, so it can't help Google Health win the handshake race.
 
-Privacy: AirBuzz reads notifications to recognise calls and messages. Activity shows up to a week of alerts. Share log includes up to 1,000 steps from the past week, with app names and outcomes but no message text or callers. Older records can stay on the phone until AirBuzz cleans up its files. AirBuzz never stores message text and has no internet permission. See [the privacy policy](PRIVACY.md) for deletion times and [the terms of use](TERMS.md).
+AirBuzz reads notifications to decide when to buzz. It can save notification titles on your phone even for ignored alerts. Some apps put message text in the title. Activity shows up to a week of alerts, including titles you can still see after dismissing the notification. Older records can stay on the phone until AirBuzz cleans up its files.
+
+AirBuzz has no internet permission. Share log uses a separate diagnostic log with up to 1,000 steps from the past week. It includes app names and outcomes but leaves out notification titles, message text, caller names and phone numbers. See [the privacy policy](PRIVACY.md) for deletion times and [the terms of use](TERMS.md).
 
 ## Build
 

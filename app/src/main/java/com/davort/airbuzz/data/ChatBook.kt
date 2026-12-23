@@ -22,7 +22,7 @@ enum class ChatSource { ON_PHONE_NOW, CONTACT, SEEN, TYPED }
 /** A chat the sheet can offer. [id] is null for a contact or typed chat that hasn't messaged yet. */
 data class ChatOption(val pkg: String, val id: String?, val name: String, val group: Boolean, val source: ChatSource)
 
-/** A chat AirBuzz has seen in a notification. Only its ID, name, kind and picture are kept, never message text. */
+/** A recent chat. Its [name] can come from the notification title. */
 data class SeenChat(val pkg: String, val id: String, val name: String, val group: Boolean, val lastSeen: Long)
 
 /**

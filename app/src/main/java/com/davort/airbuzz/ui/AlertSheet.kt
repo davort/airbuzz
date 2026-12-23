@@ -155,7 +155,7 @@ private fun sourceName(e: Entry): String = when {
     else -> e.appLabel
 }
 
-/** One time in the sheet's list, without any message text: the sender or chat AirBuzz kept, or "New message". */
+/** A message row uses the saved name or notification title unless the sheet heading already shows it. */
 private fun rowLabel(e: Entry, chatTitle: Boolean): String = when (e.kind) {
     Kind.TIMER -> "Timer ended"
     Kind.CALL -> "${if (e.missed) "Missed call" else "Call"} · ${e.appLabel}"
