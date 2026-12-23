@@ -59,6 +59,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -130,7 +131,7 @@ private val Screen.parent get() = when (this) {
     else -> Screen.HOME
 }
 
-enum class SheetKind { PEOPLE, APPS, PATTERN, TIMERS, QUIET, PAUSE, CHATS }
+enum class SheetKind { PEOPLE, APPS, PATTERN, TIMERS, QUIET, PAUSE, CHATS, ALERT }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -178,6 +179,9 @@ fun App(engine: Engine, settings: AirSettings) {
     var chatPkg by rememberSaveable { mutableStateOf("") }
     var chatsFromApps by rememberSaveable { mutableStateOf(false) }
     val openChats: (String, Boolean) -> Unit = { pkg, fromApps -> chatPkg = pkg; chatsFromApps = fromApps; sheet = SheetKind.CHATS }
+    // The alert an Activity card opened, by its time, and the day Activity showed.
+    var alertAt by rememberSaveable { mutableStateOf(0L) }
+    var alertDay by rememberSaveable { mutableIntStateOf(0) }
     var licence by rememberSaveable { mutableIntStateOf(0) }
     // Test buzz and the setup checklist each have more than one way in, so Back returns to the page that opened them,
     // such as Settings rather than Home (issue #10). Activity opens only from Home.
@@ -205,7 +209,7 @@ fun App(engine: Engine, settings: AirSettings) {
             AnimatedContent(if (inSheet) Screen.HOME else screen, label = "page", transitionSpec = { graphPageChange(targetState.depth > initialState.depth) }) { shown ->
                 CompositionLocalProvider(LocalPageShare provides PageShare(this@SharedTransitionLayout, this, screen == Screen.ACTIVITY)) {
                     when (shown) {
-                        Screen.ACTIVITY -> ActivityScreen(engine, open, { openChats(it, false) }, back)
+                        Screen.ACTIVITY -> ActivityScreen(engine, { e, d -> alertAt = e.time; alertDay = d; sheet = SheetKind.ALERT }, back)
                         else -> Home(engine, settings, sheet, go, open)
                     }
                 }
@@ -242,6 +246,7 @@ fun App(engine: Engine, settings: AirSettings) {
             SheetKind.TIMERS -> TimersSheet(engine, settings, close)
             SheetKind.QUIET -> QuietSheet(engine, settings, close)
             SheetKind.PAUSE -> PauseSheet(engine, settings, close)
+            SheetKind.ALERT -> AlertSheet(engine, settings, alertAt, alertDay, close, { sheet = it }) { openChats(it, false) }
             SheetKind.CHATS -> ChatsSheet(engine, settings, chatPkg) { sheet = if (chatsFromApps) SheetKind.APPS else null }
             null -> {}
         }
@@ -666,18 +671,27 @@ fun AirShelf(problem: Problem?, live: Boolean, syncing: Boolean, reached: String
 
 /** One alert in two lines: the app and who on the first, what happened on the second, so a reason is never cut. */
 @Composable
-fun HistoryRow(e: Entry) {
+fun HistoryRow(e: Entry, time: TimeColumn? = null) {
     val a = LocalAirColors.current
     val (title, detail) = describe(e)
-    Row(Modifier.fillMaxWidth()) {
-        // The time and the bar line up with the first line.
-        Box(Modifier.height(24.dp).widthIn(min = 44.dp), contentAlignment = Alignment.CenterStart) { Label(timeOf(e.time)) }
-        HGap(10)
-        Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) { BarMark(e.fate) }
-        HGap(10)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = Type.bodyMedium, color = if (e.fate == Fate.IGNORED) a.muted else a.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(detail, style = Type.small, color = if (e.fate == Fate.FAILED) a.warn else a.muted)
+    // Activity passes its list's shared column; Home keeps a 44 dp minimum.
+    Column(Modifier.fillMaxWidth()) {
+        if (time?.above == true) Label(timeOf(e.time))
+        Row(Modifier.fillMaxWidth()) {
+            // The time and the bar line up with the first line.
+            if (time?.above != true) {
+                Box(Modifier.height(24.dp).then(if (time != null) Modifier.width(time.width) else Modifier.widthIn(min = 44.dp)),
+                    contentAlignment = Alignment.CenterStart) { Label(timeOf(e.time)) }
+                HGap(10)
+            }
+            Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) { BarMark(e.fate) }
+            HGap(10)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // With large text the title wraps rather than being cut.
+                Text(title, style = Type.bodyMedium, color = if (e.fate == Fate.IGNORED) a.muted else a.ink,
+                    maxLines = if (time?.above == true) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+                Text(detail, style = Type.small, color = if (e.fate == Fate.FAILED) a.warn else a.muted)
+            }
         }
     }
 }
