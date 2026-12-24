@@ -77,16 +77,27 @@ object Setup {
 
     fun checks(c: Context, testedOk: Boolean): List<Check> = buildList {
         val nearby = hasNearby(c)
-        add(Check("Nearby devices", "Lets AirBuzz talk to your Fitbit Air over Bluetooth.", nearby, "Allow", Fix.NEARBY))
-        add(Check("Fitbit Air paired", "Pair your Fitbit Air in the Google Health app first. AirBuzz uses that pairing.",
-            if (nearby) bondedAirAddress(c) != null else null, "Open Bluetooth", Fix.PAIR))
+        val paired = if (nearby) bondedAirAddress(c) != null else null
+        val notifications = hasPostNotifications(c)
+        val linked = isAssociated(c)
+        add(Check("Nearby devices",
+            if (nearby) "AirBuzz can use Bluetooth to reach your Fitbit\u00A0Air." else "Lets AirBuzz talk to your Fitbit Air over Bluetooth.",
+            nearby, "Allow", Fix.NEARBY))
+        add(Check("Fitbit Air paired",
+            if (paired == true) "Your phone is paired with your Fitbit\u00A0Air." else "Pair your Fitbit Air in the Google Health app first. AirBuzz uses that pairing.",
+            paired, "Open Bluetooth", Fix.PAIR))
         add(Check("Notification access", NOTIFICATION_ACCESS_DETAIL, hasListener(c), "Allow", Fix.LISTENER))
-        add(Check("Notifications", "Shows Silence while a call rings your Fitbit Air.", hasPostNotifications(c), "Allow", Fix.NOTIFICATIONS))
-        add(Check("Run in the background", "Links AirBuzz to your Fitbit Air in Android, so Android lets it keep running in the background.",
-            isAssociated(c), "Link", Fix.COMPANION))
+        add(Check("Notifications",
+            if (notifications) "You can silence your Fitbit\u00A0Air from the call\u00A0notification." else "Show a Silence button when your Fitbit\u00A0Air rings.",
+            notifications, "Allow", Fix.NOTIFICATIONS))
+        add(Check("Run in the background",
+            if (linked) "Android has linked AirBuzz to your Fitbit\u00A0Air." else "Link your Fitbit\u00A0Air to keep AirBuzz running.",
+            linked, "Link", Fix.COMPANION))
         if (isXiaomi) add(Check("Xiaomi Autostart", "On Xiaomi phones, also turn on Autostart for AirBuzz. AirBuzz can’t check this.",
             null, "Open", Fix.AUTOSTART))
-        add(Check("Test buzz", "Checks the whole path to your Fitbit Air.", testedOk, "Test", Fix.TEST))
+        add(Check("Test buzz",
+            if (testedOk) "AirBuzz sent a test buzz to your Fitbit\u00A0Air." else "Check for a buzz on your wrist.",
+            testedOk, "Test", Fix.TEST))
     }
 
     /** Google Health, the app that pairs the Fitbit Air (formerly the Fitbit app, hence its package name). */
