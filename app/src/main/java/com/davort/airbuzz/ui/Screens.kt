@@ -77,6 +77,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
@@ -805,25 +806,46 @@ fun SetupScreen(engine: Engine, go: (Screen) -> Unit, onBack: () -> Unit) {
     val fixer = rememberFixer(go) { error = it }
     val testedOk = entries.any { it.kind == Kind.TEST && it.fate == Fate.BUZZED }
     val checks = remember(tick, testedOk) { Setup.checks(context, testedOk) }
-    val stacked = largeText()
     Page {
         ScreenBar("Setup checklist", onBack = onBack)
         Group(checks.map { c ->
-            @Composable {
-                val action: @Composable () -> Unit = {
-                    if (c.done != true && c.fix != null) Pill(c.fixLabel ?: "Fix", { error = null; fixer(c.fix) }, filled = false, small = true)
-                }
-                GroupRow {
-                    Dot(when (c.done) { true -> a.ok; false -> a.warn; null -> a.muted }, 10.dp)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(c.title, style = Type.bodyMedium.copy(lineBreak = LineBreak.Heading), color = a.ink)
-                        Text(c.detail, style = Type.small.copy(lineBreak = LineBreak.Paragraph), color = a.muted)
-                        if (stacked) action()
-                    }
-                    if (!stacked) action()
-                }
-            }
+            @Composable { SetupRow(c) { error = null; fixer(it) } }
         })
         error?.let { Text(it, style = Type.small, color = a.warn) }
+    }
+}
+
+@Composable
+private fun SetupRow(c: Check, onFix: (Fix) -> Unit) {
+    val a = LocalAirColors.current
+    val done = c.done == true
+    var expanded by remember(c.fix, done) { mutableStateOf(false) }
+    val stacked = largeText() || c.fix == Fix.PAIR
+    val title = Type.bodyMedium.copy(lineBreak = LineBreak.Heading)
+    // Compose scales line height relative to the font size on Android's nonlinear font scale.
+    val firstLine = with(LocalDensity.current) { title.fontSize.toDp() * (title.lineHeight.value / title.fontSize.value) }
+    val action: @Composable () -> Unit = {
+        if (!done && c.fix != null) Pill(c.fixLabel ?: "Fix", { onFix(c.fix) }, filled = false, small = true)
+    }
+    GroupRow(onClick = if (done) ({ expanded = !expanded }) else null) {
+        Box(Modifier.align(Alignment.Top).height(firstLine), contentAlignment = Alignment.Center) {
+            Dot(when (c.done) { true -> a.ok; false -> a.warn; null -> a.muted }, 10.dp)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(c.title, Modifier.weight(1f), style = title, color = a.ink)
+                if (done) Box(Modifier.height(firstLine).semantics {
+                    stateDescription = if (expanded) "Completed, expanded" else "Completed, collapsed"
+                }, contentAlignment = Alignment.Center) {
+                    GlyphIcon(if (expanded) Glyph.UP else Glyph.DOWN, 20.dp, a.muted)
+                }
+            }
+            if (!done || expanded) {
+                val wrap = if (c.fix == Fix.LISTENER) LineBreak.Paragraph else LineBreak.Heading
+                Text(c.detail, style = Type.small.copy(lineBreak = wrap), color = a.muted)
+            }
+            if (stacked) action()
+        }
+        if (!stacked) action()
     }
 }
